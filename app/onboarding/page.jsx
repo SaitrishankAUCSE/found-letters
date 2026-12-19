@@ -77,6 +77,36 @@ export default function Onboarding() {
           A few quick questions to match you with letters that feel like yours. Letters stay anonymous — your pen name only appears when you both press <b>Keep each other</b>.
         </p>
 
+        <div
+          style={{
+            margin: "14px 0 6px",
+            padding: "12px 14px",
+            borderRadius: 12,
+            border: "1px solid var(--line)",
+            background: moods.length ? (TAGS[moods[0]] || TAGS.kind)[1] : "#fffdf8",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: "1.6rem" }}>{emoji}</span>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: ".95rem" }}>{pen.trim() || "your_pen_name"}</div>
+              <div style={{ fontSize: ".78rem", opacity: 0.7 }}>{vibe.trim() || writeTime}</div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 4 }}>
+            {moods.map((m) => (
+              <span key={m} style={{ fontSize: ".68rem", background: "rgba(255,255,255,.75)", padding: "2px 8px", borderRadius: 999 }}>
+                {(TAGS[m] || TAGS.random)[0]}
+              </span>
+            ))}
+          </div>
+        </div>
+
         <label className="sub" style={{ display: "block", marginTop: 14, fontSize: ".9rem" }}>Username (pen name)</label>
         <input maxLength={16} placeholder="3 to 16 letters, numbers or _" value={pen} onChange={(e) => setPen(e.target.value)} />
 
