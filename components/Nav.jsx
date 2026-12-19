@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import useMe, { refreshMe } from "./useMe";
+import useMe from "./useMe";
 export default function Nav() {
-  const u = useMe(), path = usePathname(), router = useRouter();
+  const u = useMe(), path = usePathname();
   const [hasUnread, setHasUnread] = useState(false);
   useEffect(() => {
     if (!u) { setHasUnread(false); return; }
@@ -15,7 +15,6 @@ export default function Nav() {
     }).catch(() => {});
     return () => { live = false; };
   }, [u, path]);
-  const out = async () => { await fetch("/api/auth/logout", { method: "POST" }); refreshMe(); router.push("/"); };
   const L = ({ href, children }) => (
     <Link href={href} className={path === href ? "on" : ""}>{children}{path === href && <motion.span layoutId="navline" className="navline" />}</Link>
   );
@@ -38,7 +37,7 @@ export default function Nav() {
         )}
         <L href="/post-office">Post Office</L>
         {u && u.admin && <L href="/admin">Admin</L>}
-        {u ? <><L href="/settings">{u.emoji} {u.pen}</L><button className="btn ghost" onClick={out}>Log out</button></>
+        {u ? <L href="/settings">{u.emoji} {u.pen}</L>
           : u === null && <><L href="/login">Log in</L><Link className="btn" href="/signup">Sign up</Link></>}
       </nav>
     </div></div>
