@@ -13,13 +13,14 @@ function Letter({ l, i, mx, my, onPick, canDrag }) {
   const d = 0.3 + l.z * 0.7;
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
   return (
-    <motion.div className="ltr" style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: Math.round(d * 10) }}>
+    <motion.div className="ltr" style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: l.gold ? 20 : Math.round(d * 10) }}>
       <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={{ scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
         onTap={() => onPick && onPick(l)} initial={{ opacity: 0, scale: 0.4, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
-        <motion.div className={"paper" + (l.score >= 3 ? " match" : "")} style={{ background: l.t[1] }} animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }}
+        <motion.div className={"paper" + (l.gold ? " gold" : "") + (l.score >= 3 && !l.gold ? " match" : "")} style={{ background: l.t[1] }} animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }}
           transition={{ repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
+          {l.gold && <span className="gold-seal">✦ Gold</span>}
           <p>{l.body}</p><small>{l.t[0]}{l.mine ? " · yours" : ""}</small>
-          {l.score >= 3 && <span className="pill">✨ Feels like you</span>}
+          {l.score >= 3 && !l.gold && <span className="pill">✨ Feels like you</span>}
         </motion.div>
       </motion.div>
     </motion.div>

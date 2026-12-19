@@ -202,17 +202,21 @@ export default function PostOffice() {
     return true;
   }
 
-  async function buyExtraLetter() {
+  async function buyReward(item) {
     setErr("");
     setNotice("");
     const r = await fetch("/api/post-office/spend", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item: "extra_letter" }),
+      body: JSON.stringify({ item }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return setErr(d.error || "Couldn't redeem Stamps.");
-    setNotice(`Unlocked +1 extra letter! You can now send up to ${3 + d.extraLetters} letters today.`);
+    if (item === "gold_stamp") {
+      setNotice(`Exchanged! You now have ${d.goldStamps} Gold Stamp${d.goldStamps > 1 ? "s" : ""} — use it on the Write page for a priority gold card.`);
+    } else {
+      setNotice(`Unlocked +1 extra letter! You can now send up to ${3 + d.extraLetters} letters today.`);
+    }
     setBurst((b) => b + 1);
     refreshMe();
   }
@@ -348,22 +352,37 @@ export default function PostOffice() {
         </div>
         <div
           className="panel"
-          style={{ margin: 0, padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
+          style={{ margin: 0, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}
         >
           <div>
-            <div style={{ fontSize: ".75rem", color: "var(--mut)" }}>Your Stamps</div>
-            <div style={{ fontFamily: "Georgia, serif", fontSize: "1.4rem", color: "var(--acc)" }}>
+            <div style={{ fontSize: ".72rem", color: "var(--mut)" }}>Stamps</div>
+            <div style={{ fontFamily: "Georgia, serif", fontSize: "1.35rem", color: "var(--acc)" }}>
               📮 {u ? u.stamps || 0 : 0}
+            </div>
+          </div>
+          <div style={{ borderLeft: "1px solid var(--line)", paddingLeft: 12 }}>
+            <div style={{ fontSize: ".72rem", color: "var(--mut)" }}>Gold Stamps</div>
+            <div style={{ fontFamily: "Georgia, serif", fontSize: "1.35rem", color: "#b8860b" }}>
+              ✦ {u ? u.goldStamps || 0 : 0}
             </div>
           </div>
           <button
             type="button"
             className="btn ghost"
-            style={{ padding: "8px 14px", fontSize: ".88rem" }}
+            style={{ padding: "8px 12px", fontSize: ".84rem" }}
             disabled={!u || (u.stamps || 0) < 5}
-            onClick={buyExtraLetter}
+            onClick={() => buyReward("extra_letter")}
           >
-            +1 extra letter (5 Stamps)
+            +1 letter (5)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{ padding: "8px 14px", fontSize: ".84rem", background: "linear-gradient(135deg,#e2b74a,#b8860b)", boxShadow: "0 4px 14px rgba(184,134,11,.32)" }}
+            disabled={!u || (u.stamps || 0) < 100}
+            onClick={() => buyReward("gold_stamp")}
+          >
+            ✦ Gold Stamp (100)
           </button>
         </div>
       </div>

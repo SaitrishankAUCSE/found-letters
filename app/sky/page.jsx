@@ -70,8 +70,8 @@ export default function SkyPage() {
               ) : (<>
                 <div className="flap"><motion.i initial={{ rotateX: 0 }} animate={{ rotateX: 180 }} transition={{ delay: 0.25, duration: 0.6 }} /></div>
                 <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>
-                  <h2>Someone left this for you</h2>
-                  <div className="quote" style={{ background: (TAGS[pick.tag] || TAGS.random)[1] }}>{pick.body}</div>
+                  <h2>{pick.gold ? "✦ A Gold Stamp letter" : "Someone left this for you"}</h2>
+                  <div className={"quote" + (pick.gold ? " big gold" : "")} style={{ background: pick.gold ? undefined : (TAGS[pick.tag] || TAGS.random)[1], minHeight: pick.gold ? 0 : undefined }}>{pick.body}</div>
                   <textarea maxLength={280} placeholder="Write back..." value={text} onChange={(e) => setText(e.target.value)} />
                   <div className="sub" style={{ textAlign: "right", fontSize: ".8rem", marginTop: -6 }}>{text.length}/280</div>
                   <p className="err">{err}</p>
