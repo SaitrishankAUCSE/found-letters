@@ -17,10 +17,11 @@ service cloud.firestore {
         && request.resource.data.penLower == request.resource.data.pen.lower()
         && request.resource.data.emoji is string && request.resource.data.createdAt is number;
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pen','penLower','emoji','age','gender','moods','vibe','writeTime','onboarded'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pen','penLower','emoji','age','gender','moods','vibe','writeTime','onboarded','stamps','gameState','extraLetters'])
         && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
         && request.resource.data.penLower == request.resource.data.pen.lower()
-        && request.resource.data.age is number && request.resource.data.age >= 18 && request.resource.data.age <= 120
+        && (!('age' in request.resource.data) || (request.resource.data.age is number && request.resource.data.age >= 18 && request.resource.data.age <= 120))
+        && (!('stamps' in request.resource.data) || (request.resource.data.stamps is number && request.resource.data.stamps >= 0))
         && request.resource.data.emoji is string;
       allow delete: if signedIn() && request.auth.uid == uid;
     }

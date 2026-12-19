@@ -36,6 +36,7 @@ export default function Nav() {
             )}
           </L>
         )}
+        <L href="/post-office">Post Office</L>
         {u && u.admin && <L href="/admin">Admin</L>}
         {u ? <><L href="/settings">{u.emoji} {u.pen}</L><button className="btn ghost" onClick={out}>Log out</button></>
           : u === null && <><L href="/login">Log in</L><Link className="btn" href="/signup">Sign up</Link></>}
