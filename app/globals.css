@@ -35,7 +35,7 @@ h1{line-height:1.08;font-size:clamp(2.3rem,6.4vw,4.2rem);margin:10px 0 14px;pers
 .pill{position:absolute;bottom:-10px;right:10px;background:var(--acc);color:#fff;font-size:.65rem;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .chip{font:inherit;position:relative;border:1px solid #e6e6e6;background:#fff;padding:5px 16px;border-radius:999px;cursor:pointer;color:var(--ink)}
-.chip span{position:relative;z-index:1}.chip.on{color:#fff;border-color:var(--ink)}.chipbg{position:absolute;inset:-1px;border-radius:999px;background:var(--ink)}
+.chip>span:not(.chipbg){position:relative;z-index:1}.chip.on{color:#fff;border-color:var(--ink);background:var(--ink)}.chipbg{position:absolute;inset:-1px;border-radius:999px;background:var(--ink);z-index:0}
 .panel{border:1px solid var(--line);border-radius:18px;padding:22px;margin:0 0 16px;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.04)}
 input:not([type]),input[type=email],input[type=password],textarea{width:100%;font:inherit;padding:12px 14px;border:1px solid #e6e6e6;border-radius:12px;margin:6px 0 10px;background:#fff;color:var(--ink);transition:border .2s,box-shadow .2s;outline:0}
 input:focus,textarea:focus{border-color:var(--acc2);box-shadow:0 0 0 4px rgba(255,122,89,.15)}textarea{min-height:120px;resize:vertical}
