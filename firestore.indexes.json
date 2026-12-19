@@ -1,0 +1,9 @@
+{
+  "indexes": [
+    { "collectionGroup": "letters", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "claimer", "order": "ASCENDING" }, { "fieldPath": "removed", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "letters", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "author", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isMember(l) { return signedIn() && (request.auth.uid == l.author || request.auth.uid == l.claimer); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Admins are created by hand in the Firebase console (or by scripts/firebase-setup.mjs).
+    match /admins/{uid} { allow get: if signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pen','penLower','emoji','createdAt'])
+        && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
+        && request.resource.data.penLower == request.resource.data.pen.lower()
+        && request.resource.data.emoji is string && request.resource.data.createdAt is number;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // One doc per lower-case pen name: creating it fails if the name is already taken.
+    match /pens/{pen} {
+      allow create: if signedIn() && pen.matches('^[a-z0-9_]{3,16}$')
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /letters/{id} {
+      // Open letters are public. Once claimed, only the two people involved (and admins) can read them.
+      allow get, list: if (resource.data.claimer == null && resource.data.removed == false) || isMember(resource.data) || isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['author','body','tag','createdAt','claimer','keepA','keepC','removed','evergreen','reportCount'])
+        && request.resource.data.author == request.auth.uid
+        && request.resource.data.body is string && request.resource.data.body.size() >= 5 && request.resource.data.body.size() <= 280
+        && request.resource.data.tag in ['kind','funny','random','advice','lonely']
+        && request.resource.data.createdAt is number
+        && request.resource.data.claimer == null && request.resource.data.keepA == false && request.resource.data.keepC == false
+        && request.resource.data.removed == false && request.resource.data.evergreen == false && request.resource.data.reportCount == 0;
+
+      allow update: if isAdmin() || (signedIn() && (
+        // claim an open letter that is not yours
+        (resource.data.claimer == null && request.auth.uid != resource.data.author
+          && changed().hasOnly(['claimer']) && request.resource.data.claimer == request.auth.uid)
+        // each person can only switch on their own "keep"
+        || (request.auth.uid == resource.data.author && changed().hasOnly(['keepA']) && request.resource.data.keepA == true)
+        || (request.auth.uid == resource.data.claimer && changed().hasOnly(['keepC']) && request.resource.data.keepC == true)
+        // the author can take down an unclaimed letter
+        || (request.auth.uid == resource.data.author && resource.data.claimer == null
+          && changed().hasOnly(['removed']) && request.resource.data.removed == true)
+        // report a letter (once per person, added together with the report document)
+        || (request.auth.uid != resource.data.author && changed().hasOnly(['reportCount'])
+          && request.resource.data.reportCount == resource.data.reportCount + 1
+          && !exists(/databases/$(database)/documents/letters/$(id)/reports/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/letters/$(id)/reports/$(request.auth.uid)))
+      ));
+
+      allow delete: if isAdmin();
+
+      match /messages/{mid} {
+        allow read: if isMember(get(/databases/$(database)/documents/letters/$(id)).data) || isAdmin();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['sender','body','createdAt'])
+          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.body is string && request.resource.data.body.size() >= 5 && request.resource.data.body.size() <= 280
+          && request.resource.data.createdAt is number
+          && isMember(getAfter(/databases/$(database)/documents/letters/$(id)).data);
+      }
+
+      // Pen names are only readable by the other person once BOTH of you pressed "Keep each other".
+      match /reveal/{uid} {
+        allow write: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['pen','emoji'])
+          && isMember(get(/databases/$(database)/documents/letters/$(id)).data);
+        allow read: if signedIn() && (request.auth.uid == uid
+          || (isMember(get(/databases/$(database)/documents/letters/$(id)).data)
+              && get(/databases/$(database)/documents/letters/$(id)).data.keepA == true
+              && get(/databases/$(database)/documents/letters/$(id)).data.keepC == true));
+      }
+
+      match /reports/{uid} {
+        allow create: if signedIn() && request.auth.uid == uid;
+        allow read, delete: if isAdmin();
+      }
+    }
+
+    // Lets admins count messages across all letters.
+    match /{path=**}/messages/{mid} { allow read: if isAdmin(); }
+  }
+}

@@ -1,0 +1,20 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+export default function Reset() {
+  const [token, setToken] = useState(""), [password, setPassword] = useState(""), [done, setDone] = useState(false), [err, setErr] = useState("");
+  useEffect(() => { setToken(new URLSearchParams(location.search || location.hash.split("?")[1] || "").get("token") || ""); }, []);
+  async function go(e) {
+    e.preventDefault(); setErr("");
+    const r = await fetch("/api/auth/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });
+    if (r.ok) setDone(true); else setErr((await r.json().catch(() => ({}))).error || "Something went wrong.");
+  }
+  return (
+    <div className="wrap"><form className="panel" style={{ maxWidth: 440, margin: "30px auto" }} onSubmit={go}>
+      <h2>Choose a new password</h2>
+      {done ? <p className="sub">Password updated. <Link href="/login"><u>Log in</u></Link></p> : (<>
+        <input type="password" placeholder="New password (8+ characters)" value={password} onChange={(e) => setPassword(e.target.value)} /><p className="err">{err}</p>
+        <button className="btn">Update password</button></>)}
+    </form></div>
+  );
+}

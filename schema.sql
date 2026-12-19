@@ -1,0 +1,19 @@
+create table if not exists users(
+  id serial primary key, email text unique not null, pass text not null,
+  pen text not null, emoji text not null default '🦊', created_at timestamptz default now());
+create unique index if not exists users_pen_lower on users(lower(pen));
+create table if not exists letters(
+  id serial primary key, author int not null references users(id) on delete cascade,
+  body text not null, tag text not null, claimer int references users(id) on delete set null,
+  keep_author boolean default false, keep_claimer boolean default false,
+  removed boolean default false, evergreen boolean default false, created_at timestamptz default now());
+create index if not exists letters_open on letters(created_at desc) where claimer is null and not removed;
+create table if not exists messages(
+  id serial primary key, letter int not null references letters(id) on delete cascade,
+  sender int not null references users(id) on delete cascade, body text not null, created_at timestamptz default now());
+create table if not exists reports(
+  letter int references letters(id) on delete cascade, reporter int references users(id) on delete cascade,
+  primary key(letter,reporter));
+alter table users add column if not exists verified boolean default false;
+create table if not exists tokens(
+  hash text primary key, kind text not null, user_id int not null references users(id) on delete cascade, expires timestamptz not null);
