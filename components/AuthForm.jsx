@@ -14,13 +14,13 @@ export default function AuthForm({ mode }) {
     e.preventDefault(); setBusy(true); setErr("");
     const r = await fetch("/api/auth/" + mode, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) { refreshMe(); router.push("/sky"); } else { setErr(d.error || "Something went wrong."); setBusy(false); }
+    if (r.ok) { refreshMe(); router.push(d.needsOnboarding ? "/onboarding" : "/sky"); } else { setErr(d.error || "Something went wrong."); setBusy(false); }
   }
   async function goGoogle() {
     setBusy(true); setErr("");
     const r = await fetch("/api/auth/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) { refreshMe(); router.push("/sky"); } else { setErr(d.error || "Couldn't sign in with Google."); setBusy(false); }
+    if (r.ok) { refreshMe(); router.push(d.needsOnboarding ? "/onboarding" : "/sky"); } else { setErr(d.error || "Couldn't sign in with Google."); setBusy(false); }
   }
   return (
     <div className="wrap">
