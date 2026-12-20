@@ -17,12 +17,13 @@ import Forgot from "../app/forgot/page";
 import Reset from "../app/reset/page";
 import Verify from "../app/verify/page";
 import Settings from "../app/settings/page";
-import Admin from "../app/admin/page";
 import How from "../app/how/page";
 import Privacy from "../app/privacy/page";
 import Terms from "../app/terms/page";
 import PostOffice from "../app/post-office/page";
-const R = { "/": Home, "/sky": SkyPage, "/write": Write, "/mine": Mine, "/login": Login, "/signup": Signup, "/forgot": Forgot, "/reset": Reset, "/verify": Verify, "/settings": Settings, "/admin": Admin, "/how": How, "/privacy": Privacy, "/terms": Terms, "/post-office": PostOffice };
+import Profile from "../app/profile/page";
+import Friends from "../app/friends/page";
+const R = { "/": Home, "/sky": SkyPage, "/write": Write, "/mine": Mine, "/login": Login, "/signup": Signup, "/forgot": Forgot, "/reset": Reset, "/verify": Verify, "/settings": Settings, "/how": How, "/privacy": Privacy, "/terms": Terms, "/post-office": PostOffice, "/profile": Profile, "/friends": Friends };
 const cur = () => location.hash.slice(1) || "/";
 function App() {
   const [p, setP] = useState(cur());
@@ -30,7 +31,7 @@ function App() {
   const C = R[p.split("?")[0]] || NotFound;
   return (
     <Providers>
-      <div className="previewbar">Interactive preview. Data lives in this tab and resets on reload. Log in with <b>demo@demo.com</b> / <b>demo1234</b> (also the admin), or sign up.</div>
+      <div className="previewbar">Interactive preview. Data lives in this tab and resets on reload. Log in with <b>demo@demo.com</b> / <b>demo1234</b>, or sign up. Try the Profile, Settings and Post Office pages.</div>
       <Nav /><Template key={p.split("?")[0]}><C /></Template><Footer />
     </Providers>
   );

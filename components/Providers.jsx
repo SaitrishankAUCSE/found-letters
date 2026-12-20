@@ -1,3 +1,8 @@
 "use client";
+import { useEffect } from "react";
 import { MotionConfig } from "framer-motion";
-export default function Providers({ children }) { return <MotionConfig reducedMotion="user">{children}</MotionConfig>; }
+import { applyPrefs } from "./prefs";
+export default function Providers({ children }) {
+  useEffect(() => { applyPrefs(); }, []);
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+}

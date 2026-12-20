@@ -16,7 +16,7 @@ service cloud.firestore {
         && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
         && request.resource.data.penLower == request.resource.data.pen.lower()
         && request.resource.data.emoji is string && request.resource.data.createdAt is number;
-      allow update: if signedIn() && request.auth.uid == uid && changed().hasOnly(['points','gold','awards'])
+      allow update: if signedIn() && request.auth.uid == uid && changed().hasOnly(['points','gold','awards','emoji'])
         && request.resource.data.get('points', 0) >= 0 && request.resource.data.get('gold', 0) >= 0;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
@@ -48,8 +48,8 @@ service cloud.firestore {
         // each person can only switch on their own "keep"
         || (request.auth.uid == resource.data.author && changed().hasOnly(['keepA']) && request.resource.data.keepA == true)
         || (request.auth.uid == resource.data.claimer && changed().hasOnly(['keepC']) && request.resource.data.keepC == true)
-        || (request.auth.uid == resource.data.author && resource.data.claimer == null && changed().hasOnly(['gold'])
-          && request.resource.data.gold == true && resource.data.gold != true)
+        || (request.auth.uid == resource.data.author && resource.data.claimer == null && changed().hasOnly(['gold','goldUntil'])
+          && request.resource.data.gold == true && (resource.data.gold != true || resource.data.get('goldUntil', 0) < request.time.toMillis()))
         // the author can take down an unclaimed letter
         || (request.auth.uid == resource.data.author && resource.data.claimer == null
           && changed().hasOnly(['removed']) && request.resource.data.removed == true)
@@ -87,6 +87,29 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid == uid;
         allow read, delete: if isAdmin();
       }
+    }
+
+    // Public names and icons for friend search. Anyone signed in can read; only the owner writes.
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pen','penLower','emoji'])
+        && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
+        && request.resource.data.penLower == request.resource.data.pen.lower();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Friend requests. Doc id is "{requester}_{addressee}". Only the addressee can accept.
+    match /friendships/{fid} {
+      allow read: if signedIn() && (resource.data.requester == request.auth.uid || resource.data.addressee == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.requester == request.auth.uid
+        && request.resource.data.addressee != request.auth.uid && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['requester','addressee','status','createdAt'])
+        && fid == request.resource.data.requester + '_' + request.resource.data.addressee
+        && !exists(/databases/$(database)/documents/friendships/$(request.resource.data.addressee + '_' + request.auth.uid));
+      allow update: if signedIn() && resource.data.addressee == request.auth.uid && resource.data.status == 'pending'
+        && request.resource.data.status == 'accepted' && changed().hasOnly(['status']);
+      allow delete: if signedIn() && (resource.data.requester == request.auth.uid || resource.data.addressee == request.auth.uid);
     }
 
     // Lets admins count messages across all letters.

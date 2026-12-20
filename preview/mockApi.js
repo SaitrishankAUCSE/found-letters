@@ -2,12 +2,13 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const H = 36e5, now = Date.now();
 const users = [
-  { id: 1, email: "demo@demo.com", pass: "demo1234", pen: "demo", emoji: "🦊", verified: true, admin: true, points: 120, gold: 1, awards: {} },
+  { id: 1, email: "demo@demo.com", pass: "demo1234", pen: "demo", emoji: "🦊", verified: true, points: 120, gold: 1, awards: {} },
   { id: 2, email: "mira@x.com", pass: "x", pen: "mira", emoji: "🐙", verified: true },
   { id: 3, email: "seed@local", pass: "!", pen: "wallkeeper", emoji: "🌙", verified: true },
 ];
 let nid = 100, sess = null;
 const letters = [], messages = [], reports = [];
+const friendships = [{ requester: 2, addressee: 1, status: "pending" }];
 const L = (o) => { const l = { id: nid++, claimer: null, ka: false, kc: false, removed: false, evergreen: false, at: now - H, ...o }; letters.push(l); return l; };
 const M = (letter, sender, body) => messages.push({ id: nid++, letter, sender, body });
 [["kind", "I found a single red glove on the bridge. I hope whoever lost it has the other one."], ["random", "To the person in seat 14C on the night train: you left a book with the last page folded. I finished it. It was good."],
@@ -24,6 +25,7 @@ M(t.id, 2, "Every single day. The handshake screech was oddly comforting.");
 const spam = L({ author: 2, tag: "random", body: "Check out my amazing offer, totally free, message me!" });
 reports.push({ letter: spam.id, by: 3 }, { letter: spam.id, by: 1 });
 
+const gl = (l) => (l.gold && (l.goldUntil || 0) > Date.now()) ? 1 : 0;
 const PO = { guess: 5, match: 5, six: 4 };
 const today = () => new Date().toISOString().slice(0, 10);
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
@@ -37,10 +39,11 @@ const TAGS = ["kind", "funny", "random", "advice", "lonely"];
 
 async function handle(url, b) {
   const [path, qs] = url.split("?"), p = path.replace(/^\/api\//, "").split("/"), u = cur();
-  if (p[0] === "me") return J({ user: u ? { pen: u.pen, emoji: u.emoji, verified: !!u.verified, admin: !!u.admin } : null });
+  if (p[0] === "me") return J({ user: u ? { pen: u.pen, emoji: u.emoji, verified: !!u.verified } : null });
   if (p[0] === "auth") {
     const a = p[1];
     if (a === "logout") { sess = null; return J({ ok: 1 }); }
+    if (a === "profile") { if (!u) return E("Please log in.", 401); if (!["🦊","🐙","🌵","🪁","🍋","🦉","🌙","🐝"].includes(b.emoji)) return E("Pick an icon."); u.emoji = b.emoji; return J({ ok: 1 }); }
     if (["forgot", "reset", "verify", "resend"].includes(a)) return J({ ok: 1 });
     if (a === "delete") { if (u) { users.splice(users.indexOf(u), 1); sess = null; } return J({ ok: 1 }); }
     const email = String(b.email || "").trim().toLowerCase();
@@ -63,9 +66,9 @@ async function handle(url, b) {
     }
     const tag = new URLSearchParams(qs || "").get("tag"), uid = u?.id || 0, tagN = {}, mine = new Set();
     if (u) letters.filter((l) => l.author === u.id || l.claimer === u.id).forEach((l) => { tagN[l.tag] = (tagN[l.tag] || 0) + 1; words(l.body).forEach((w) => mine.add(w)); });
-    const rows = letters.filter((l) => !l.claimer && !l.removed && repN(l.id) < 3 && (!TAGS.includes(tag) || l.tag === tag)).sort((a, c) => (!!c.gold - !!a.gold) || c.at - a.at).map((l) => {
+    const rows = letters.filter((l) => !l.claimer && !l.removed && repN(l.id) < 3 && (!TAGS.includes(tag) || l.tag === tag)).sort((a, c) => (gl(c) - gl(a)) || c.at - a.at).map((l) => {
       let score = (tagN[l.tag] || 0) * 2; words(l.body).forEach((w) => { if (mine.has(w)) score++; });
-      return { id: l.id, body: l.body, gold: !!l.gold, tag: l.tag, at: l.at, mine: l.author === uid, score: l.author === uid ? 0 : score };
+      return { id: l.id, body: l.body, gold: gl(l) === 1, goldUntil: l.goldUntil || 0, tag: l.tag, at: l.at, mine: l.author === uid, score: l.author === uid ? 0 : score };
     });
     return J({ letters: rows });
   }
@@ -74,9 +77,9 @@ async function handle(url, b) {
     u.gold ||= 0;
     const l = letters.find((x) => x.id === Number(p[1]));
     if (!l || l.author !== u.id || l.claimer || l.removed) return E("You can only place gold on your own open letter.", 403);
-    if (l.gold) return E("This letter already has gold.", 409);
+    if (gl(l)) return E("This letter already has gold.", 409);
     if (u.gold < 1) return E("You have no Gold Stamps yet. Buy one in the Post Office.", 402);
-    l.gold = true; u.gold -= 1; return J({ ok: 1 });
+    l.gold = true; l.goldUntil = Date.now() + 3 * 864e5; u.gold -= 1; return J({ ok: 1 });
   }
   if (p[0] === "letters" && p.length === 3) {
     if (!u) return E("Please log in.", 401);
@@ -107,6 +110,27 @@ async function handle(url, b) {
     });
     return J({ letters: out });
   }
+  if (p[0] === "friends") {
+    if (!u) return E("Please log in.", 401);
+    const rel = (id) => { const f = friendships.find((x) => (x.requester === u.id && x.addressee === id) || (x.addressee === u.id && x.requester === id)); if (!f) return "none"; if (f.status === "accepted") return "friend"; return f.requester === u.id ? "outgoing" : "incoming"; };
+    const card = (x) => ({ id: x.id, pen: x.pen, emoji: x.emoji });
+    const people = (cond) => friendships.filter(cond).map((f) => users.find((x) => x.id === (f.requester === u.id ? f.addressee : f.requester))).filter(Boolean).map(card);
+    if (!p[1]) {
+      const term = (new URLSearchParams(qs || "").get("q") || "").trim().toLowerCase();
+      const results = term.length >= 2 ? users.filter((x) => x.id !== u.id && x.pen.toLowerCase().startsWith(term)).slice(0, 10).map((x) => ({ ...card(x), rel: rel(x.id) })) : [];
+      return J({ friends: people((f) => f.status === "accepted"), incoming: people((f) => f.status === "pending" && f.addressee === u.id), outgoing: people((f) => f.status === "pending" && f.requester === u.id), results });
+    }
+    const id = Number(b.id), other = users.find((x) => x.id === id);
+    if (!other || id === u.id) return E("Pick someone else.");
+    if (p[1] === "request") {
+      if (rel(id) !== "none") return E("You're already connected or a request is pending.", 409);
+      friendships.push({ requester: u.id, addressee: id, status: "pending" }); return J({ ok: 1 });
+    }
+    if (p[1] === "accept") { const f = friendships.find((x) => x.requester === id && x.addressee === u.id && x.status === "pending"); if (f) f.status = "accepted"; return J({ ok: 1 }); }
+    if (p[1] === "decline") { const i = friendships.findIndex((x) => x.requester === id && x.addressee === u.id && x.status === "pending"); if (i >= 0) friendships.splice(i, 1); return J({ ok: 1 }); }
+    if (p[1] === "remove") { for (let i = friendships.length - 1; i >= 0; i--) { const f = friendships[i]; if ((f.requester === u.id && f.addressee === id) || (f.requester === id && f.addressee === u.id)) friendships.splice(i, 1); } return J({ ok: 1 }); }
+    return E("Not found", 404);
+  }
   if (p[0] === "post-office") {
     if (!u) return E("Please log in.", 401);
     u.points ||= 0; u.gold ||= 0; u.awards ||= {};
@@ -121,18 +145,6 @@ async function handle(url, b) {
       u.points -= 100; u.gold += 1; return J({ ok: 1 });
     }
     return J(state());
-  }
-  if (p[0] === "admin") {
-    if (!u?.admin) return E("Forbidden", 403);
-    if (b.__method === "POST") {
-      const l = letters.find((x) => x.id === b.id);
-      if (b.action === "remove" && l) l.removed = true; else if (b.action === "dismiss") { for (let i = reports.length - 1; i >= 0; i--) if (reports[i].letter === b.id) reports.splice(i, 1); }
-      else if (b.action === "restore" && l) { l.removed = false; for (let i = reports.length - 1; i >= 0; i--) if (reports[i].letter === b.id) reports.splice(i, 1); }
-      return J({ ok: 1 });
-    }
-    const ids = [...new Set(reports.map((r) => r.letter))];
-    return J({ letters: ids.map((id) => { const l = letters.find((x) => x.id === id); return { id, body: l.body, tag: l.tag, removed: l.removed, reports: repN(id) }; }).sort((a, c) => c.reports - a.reports),
-      stats: { users: users.length, letters: letters.filter((l) => !l.removed).length, messages: messages.length } });
   }
   return E("Not found", 404);
 }

@@ -21,3 +21,7 @@ alter table users add column if not exists points int not null default 0;
 alter table users add column if not exists gold int not null default 0;
 alter table users add column if not exists awards jsonb not null default '{}'::jsonb;
 alter table letters add column if not exists gold boolean not null default false;
+alter table letters add column if not exists gold_until timestamptz;
+create table if not exists friendships(
+  requester int not null references users(id) on delete cascade, addressee int not null references users(id) on delete cascade,
+  status text not null default 'pending', created_at timestamptz default now(), primary key(requester,addressee));

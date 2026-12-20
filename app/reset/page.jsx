@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 export default function Reset() {
   const [token, setToken] = useState(""), [password, setPassword] = useState(""), [done, setDone] = useState(false), [err, setErr] = useState("");
-  useEffect(() => { setToken(new URLSearchParams(location.search || location.hash.split("?")[1] || "").get("token") || ""); }, []);
+  useEffect(() => { setToken(new URLSearchParams(location.search || location.hash.split("?")[1] || "").get("token") || new URLSearchParams(location.search).get("oobCode") || ""); }, []);
   async function go(e) {
     e.preventDefault(); setErr("");
     const r = await fetch("/api/auth/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });

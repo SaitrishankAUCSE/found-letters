@@ -8,10 +8,10 @@ export async function GET(req) {
   const tag = new URL(req.url).searchParams.get("tag");
   const useTag = TAGS.includes(tag);
   const rows = await q(
-    `select l.id,l.body,l.tag,l.gold,l.created_at as at,(l.author=$1) as mine from letters l
-     where l.claimer is null and not l.removed and (l.evergreen or l.created_at>now()-interval '7 days')
+    `select l.id,l.body,l.tag,(l.gold and coalesce(l.gold_until,'-infinity'::timestamptz)>now()) as gold,l.gold_until as "goldUntil",l.created_at as at,(l.author=$1) as mine from letters l
+     where l.claimer is null and not l.removed and not coalesce(l.evergreen,false) and l.created_at>now()-interval '7 days'
      and (select count(*) from reports r where r.letter=l.id)<3 ${useTag ? "and l.tag=$2" : ""}
-     order by l.gold desc, l.created_at desc limit 80`, useTag ? [u?.id || 0, tag] : [u?.id || 0]);
+     order by (l.gold and coalesce(l.gold_until,'-infinity'::timestamptz)>now()) desc, l.created_at desc limit 80`, useTag ? [u?.id || 0, tag] : [u?.id || 0]);
   let tagN = {}, mine = new Set();
   if (u) {
     for (const r of await q("select body,tag from letters where author=$1 or claimer=$1 order by created_at desc limit 30", [u.id])) {

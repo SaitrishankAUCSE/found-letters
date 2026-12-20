@@ -14,6 +14,11 @@ export async function POST(req, { params }) {
   const { action } = params;
   if (action === "logout") { clearSession(); return ok(); }
   const b = await req.json().catch(() => ({}));
+  if (action === "profile") {
+    const u = await me(); if (!u) return bad("Please log in.", 401);
+    if (!EMOJI.includes(b.emoji)) return bad("Pick an icon.");
+    await q("update users set emoji=$1 where id=$2", [b.emoji, u.id]); return ok();
+  }
   if (action === "verify") {
     const id = await useToken("verify", b.token); if (!id) return bad("That link has expired.");
     await q("update users set verified=true where id=$1", [id]); return ok();

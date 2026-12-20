@@ -170,7 +170,7 @@ export default function PostOffice() {
             <div className="goldcard">
               <span className="gseal big">✦</span>
               <h2>Gold Stamp</h2>
-              <p>Place one on an open letter and it floats above every other letter in the sky, in gold foil, until someone catches it.</p>
+              <p>Place it on one of your open letters for 3 days. The letter becomes a Premium letter.</p><ul className="perks"><li>Floats above every other letter in the sky</li><li>Golden foil, sparkles and a PREMIUM crown</li><li>A live countdown shows how long it has left</li><li>After 3 days it returns to normal, and you can place another</li></ul>
               <div className="row" style={{ alignItems: "center" }}>
                 <button className="btn gold" disabled={!st || st.points < 100} onClick={buy}>Buy for 100 Stamps</button>
                 <span className="sub">You have {st ? st.gold : 0} Gold Stamps.</span>

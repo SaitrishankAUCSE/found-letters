@@ -1,0 +1,78 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import useMe from "@/components/useMe";
+const act = (a, id) => fetch(`/api/friends/${a}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) })
+  .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }));
+function Person({ p, children }) {
+  return (
+    <motion.div layout className="friend-row" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <span className="fr-av">{p.emoji}</span>
+      <span className="fr-name">{p.pen}</span>
+      <span className="fr-actions">{children}</span>
+    </motion.div>
+  );
+}
+export default function Friends() {
+  const u = useMe();
+  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [] }), [note, setNote] = useState("");
+  const load = useCallback((term = "") => fetch("/api/friends" + (term ? `?q=${encodeURIComponent(term)}` : "")).then((r) => (r.ok ? r.json() : null)).then((d) => d && setData(d)), []);
+  useEffect(() => { if (u) load(); }, [u, load]);
+  useEffect(() => { if (!u) return; const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t); }, [q, u, load]);
+  const go = async (a, id, msg) => {
+    const r = await act(a, id);
+    setNote(r.ok ? msg : r.data.error || "Something went wrong.");
+    load(q.trim());
+  };
+  if (u === undefined) return null;
+  if (u === null) return (<div className="wrap"><div className="panel" style={{ maxWidth: 440, margin: "40px auto" }}><h2>Log in to find friends</h2><Link className="btn" href="/login">Log in</Link></div></div>);
+  return (
+    <div className="wrap">
+      <motion.section className="fr-hero" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
+        <span className="eyebrow">Find your people</span>
+        <h1>Friends</h1>
+        <p className="sub">Search by pen name, send a request, and become friends. Friends can see each other&apos;s pen names and orbit in My people.</p>
+        <input className="fr-search" placeholder="Search a pen name (2+ letters)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search pen names" />
+      </motion.section>
+      {note && <p className="po-note">{note}</p>}
+
+      {q.trim().length >= 2 && (
+        <section className="panel">
+          <h2>Results</h2>
+          {!data.results.length && <p className="sub">No one found with that name.</p>}
+          {data.results.map((p) => (
+            <Person key={p.id} p={p}>
+              {p.rel === "none" && <button className="btn sm" onClick={() => go("request", p.id, "Request sent.")}>Add friend</button>}
+              {p.rel === "outgoing" && <button className="btn sm ghost" onClick={() => go("remove", p.id, "Request cancelled.")}>Cancel request</button>}
+              {p.rel === "incoming" && <><button className="btn sm" onClick={() => go("accept", p.id, "You're now friends.")}>Accept</button><button className="btn sm ghost" onClick={() => go("decline", p.id, "Request declined.")}>Decline</button></>}
+              {p.rel === "friend" && <span className="pill-static">Friends ✓</span>}
+            </Person>
+          ))}
+        </section>
+      )}
+
+      <section className="panel">
+        <h2>Requests {data.incoming.length ? <span className="count-badge">{data.incoming.length}</span> : null}</h2>
+        {!data.incoming.length && <p className="sub">No new requests.</p>}
+        {data.incoming.map((p) => (
+          <Person key={p.id} p={p}>
+            <button className="btn sm" onClick={() => go("accept", p.id, "You're now friends.")}>Accept</button>
+            <button className="btn sm ghost" onClick={() => go("decline", p.id, "Request declined.")}>Decline</button>
+          </Person>
+        ))}
+        {data.outgoing.length > 0 && <p className="sub" style={{ marginTop: 14 }}>Sent: {data.outgoing.map((p) => p.pen).join(", ")}</p>}
+      </section>
+
+      <section className="panel">
+        <h2>Your friends</h2>
+        {!data.friends.length && <p className="sub">No friends yet. Search above, or <Link href="/sky"><u>catch a letter</u></Link> and keep someone you like.</p>}
+        {data.friends.map((p) => (
+          <Person key={p.id} p={p}>
+            <button className="btn sm ghost" onClick={() => go("remove", p.id, "Friend removed.")}>Remove</button>
+          </Person>
+        ))}
+      </section>
+    </div>
+  );
+}

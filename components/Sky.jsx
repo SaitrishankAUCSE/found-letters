@@ -1,14 +1,19 @@
 "use client";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 export const TAGS = { kind: ["Kind", "#dff3e4"], funny: ["Funny", "#fff7c2"], random: ["Random", "#dce9fb"], advice: ["Advice", "#efe1fb"], lonely: ["Lonely", "#ffe1d6"] };
+export function fmtLeft(ms) {
+  if (ms <= 0) return "ended";
+  const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
 const hashId = (id) => {
-  if (typeof id === "number" && !Number.isNaN(id)) return id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
   let h = 2166136261;
   const s = String(id || "");
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return (h >>> 0) + 1;
+  return h >>> 0;
 };
-const rng = (id) => { let x = (hashId(id) * 2654435761) % 4294967296; return () => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296; };
+const rng = (id) => { let x = (Math.imul(hashId(id), 2654435761)) >>> 0; return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296); };
 function Letter({ l, i, mx, my, onPick, canDrag }) {
   const d = 0.3 + l.z * 0.7, gold = !!l.gold;
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
@@ -20,9 +25,13 @@ function Letter({ l, i, mx, my, onPick, canDrag }) {
         transition={{ type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
         <motion.div className={"paper" + (gold ? " gold" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
           animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={{ repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
+          {gold && (<>
+            <span className="sparks" aria-hidden>{[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
+            <span className="crown">PREMIUM</span>
+          </>)}
           <p>{l.body}</p>
-          <small>{gold ? "✦ Gold letter" : l.t[0]}{l.mine ? " · yours" : ""}</small>
-          {gold ? <span className="gseal">✦ Gold</span> : l.score >= 3 && <span className="pill">✨ Feels like you</span>}
+          <small>{gold ? `✦ Gold · ${fmtLeft((l.goldUntil || 0) - Date.now())} left` : l.t[0]}{l.mine ? " · yours" : ""}</small>
+          {!gold && l.score >= 3 && <span className="pill">✨ Feels like you</span>}
         </motion.div>
       </motion.div>
     </motion.div>
@@ -33,7 +42,7 @@ export default function Sky({ letters, onPick, compact }) {
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
   const sorted = [...letters].sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0));
   const items = sorted.slice(0, compact ? 8 : 40).map((l) => {
-    const r = rng(hashId(l.id) + 7);
+    const r = rng(l.id + 7);
     return { ...l, x: r(), y: r(), z: r(), rot: (r() - 0.5) * 8, dur: 5 + r() * 4, t: TAGS[l.tag] || TAGS.random };
   });
   const by = {}, lines = [];
