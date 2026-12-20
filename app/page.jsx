@@ -12,12 +12,34 @@ const steps = [
   ["🤝", "Keep", "Write back and forth. When you both choose to keep each other, pen names are revealed and the chat stays open."],
 ];
 const PREVIEW_LETTERS = [
-  { id: "p1", tag: "kind", body: "I found a single red glove on the bridge. I hope whoever lost it has the other one." },
-  { id: "p2", tag: "random", body: "To the person in seat 14C on the night train: you left a book with the last page folded. I finished it. It was good." },
-  { id: "p3", tag: "funny", body: "Your neighbor's cat is not lost. It has simply chosen you." },
-  { id: "p4", tag: "advice", body: "If you're reading this on a Monday, you're doing better than you think." },
-  { id: "p5", tag: "funny", body: "I bought two mangoes today and ate one on the way home. No regrets." },
-  { id: "p6", tag: "lonely", body: "It's quiet tonight. If you're up late too, hello from the other side of the screen." },
+  { id: "p1", tag: "lonely", body: "I still keep your favorite mug on the top shelf. I don't use it, I just like knowing it's still there." },
+  { id: "p2", tag: "kind", body: "To the stranger who held the elevator while I was crying: you didn't ask anything, and that saved my whole morning." },
+  { id: "p3", tag: "advice", body: "You are allowed to outgrow versions of yourself that only existed to survive." },
+  { id: "p4", tag: "lonely", body: "Some nights I miss a home that doesn't exist anymore, and people who only know who I used to be." },
+  { id: "p5", tag: "kind", body: "I found a single red glove on the bridge. I left it on the railing where the sunlight hits, hoping they find it." },
+  { id: "p6", tag: "random", body: "To the person in seat 14C on the night train: you left a book with the last page folded. I finished it. I cried." },
+  { id: "p7", tag: "advice", body: "If you're waiting for a sign to forgive yourself for being tired, let this be it." },
+  { id: "p8", tag: "lonely", body: "Moved cities last month. The hardest part isn't the quiet apartment — it's not having anyone who knows my usual order." },
+  { id: "p9", tag: "kind", body: "I wrote my mom's recipe down today because I realized I won't always be able to call and ask how much salt." },
+  { id: "p10", tag: "advice", body: "Don't shrink your tenderness just because the world forgot how to be gentle." },
+  { id: "p11", tag: "lonely", body: "It's 2 a.m. and the whole street is asleep. If you're awake too, you're not as alone as the dark makes it feel." },
+  { id: "p12", tag: "kind", body: "Someone smiled at me in traffic today and somehow I stopped feeling invisible." },
+  { id: "p13", tag: "random", body: "I still wave at trains even when no one can see me. Some tiny piece of me refuses to grow up." },
+  { id: "p14", tag: "advice", body: "Write down one thing you survived that you once swore you couldn't. You've been braver than you admit." },
+  { id: "p15", tag: "lonely", body: "I typed out 'I miss you' three times tonight and deleted it every single time." },
+  { id: "p16", tag: "kind", body: "A barista drew a tiny heart on my cup on the worst anniversary of my life. I kept the sleeve in my wallet." },
+  { id: "p17", tag: "funny", body: "Your neighbor's cat is not lost. It has simply decided you look like someone who needs supervision." },
+  { id: "p18", tag: "advice", body: "Not every silence means you did something wrong. Sometimes people are just carrying heavy things too." },
+  { id: "p19", tag: "random", body: "I smelled the exact rain scent from my childhood today and stood on the sidewalk for five minutes just remembering." },
+  { id: "p20", tag: "kind", body: "Whoever needs to hear this: I'm proud of you for getting out of bed when nobody was clapping." },
+  { id: "p21", tag: "lonely", body: "I laugh the loudest in crowded rooms and go quiet the second I lock my front door." },
+  { id: "p22", tag: "advice", body: "The right people won't make you feel like you're too much for wanting honest conversation." },
+  { id: "p23", tag: "random", body: "There's a dog on my street who waits at the window at 5 p.m. every day. I walk past just so he has someone to look at." },
+  { id: "p24", tag: "kind", body: "I bought two umbrellas today so I can hand one to the next person caught in the rain." },
+  { id: "p25", tag: "lonely", body: "I wish I could tell my younger self that the heavy year really does end, and you do laugh again." },
+  { id: "p26", tag: "funny", body: "I made a list of things I'm proud of instead of a to-do list. It was longer than I expected, and I actually smiled." },
+  { id: "p27", tag: "advice", body: "If you're reading this on a Monday, take one slow breath before you fix anything." },
+  { id: "p28", tag: "kind", body: "Leave a kind note for whoever finds you next. You never know which sentence keeps someone going." },
 ];
 const FALLBACK = PREVIEW_LETTERS.map((l) => l.body);
 function Count({ to }) {
@@ -28,7 +50,7 @@ function Count({ to }) {
 export default function Home() {
   const u = useMe(), [ls, setLs] = useState([]), router = useRouter();
   useEffect(() => { fetch("/api/letters").then((r) => r.json()).then((d) => setLs(d.letters || [])).catch(() => {}); }, []);
-  const shown = u ? ls : (ls.length ? ls : PREVIEW_LETTERS);
+  const shown = u ? ls : [...ls, ...PREVIEW_LETTERS];
   const tick = shown.length ? shown.map((l) => l.body) : (u ? [] : FALLBACK);
   return (
     <div className="wrap">
@@ -47,9 +69,9 @@ export default function Home() {
         </motion.div>
       </div>
       <div className="stats">
-        <div><b><Count to={ls.length} /></b>letters drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
+        <div><b><Count to={shown.length} /></b>letters drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
       </div>
-      <Sky letters={shown} compact onPick={() => router.push("/sky")} />
+      <Sky letters={shown} compact max={28} onPick={() => router.push("/sky")} />
       {tick.length > 0 && <div className="marq"><div>{[...tick, ...tick].map((t, i) => <span key={i}>“{t.length > 60 ? t.slice(0, 60) + "…" : t}”</span>)}</div></div>}
       <div className="grid3">
         {steps.map((s, i) => (

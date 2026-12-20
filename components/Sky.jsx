@@ -40,11 +40,11 @@ function Letter({ l, i, mx, my, onPick, canDrag, landing }) {
     </motion.div>
   );
 }
-export default function Sky({ letters, onPick, compact, landId }) {
+export default function Sky({ letters, onPick, compact, landId, max }) {
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
   const sorted = [...letters].sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0));
-  const items = sorted.slice(0, compact ? 8 : 40).map((l) => {
+  const items = sorted.slice(0, max || (compact ? 8 : 40)).map((l) => {
     const r = rng(l.id + 7);
     return { ...l, x: r(), y: r(), z: r(), rot: (r() - 0.5) * 8, dur: 5 + r() * 4, t: TAGS[l.tag] || TAGS.random };
   });
