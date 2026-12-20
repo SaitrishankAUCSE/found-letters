@@ -17,10 +17,15 @@ export async function GET(req) {
       [term.replace(/[%_]/g, "\\$&") + "%", u.id]);
     results = found.map((x) => ({ ...card(x), rel: rel.get(x.id) || "none" }));
   }
+  const today = new Date().toISOString().slice(0, 10);
+  const [uRow] = await q("select last_friend_req_day as d from users where id=$1", [u.id]);
+  const [sentToday] = await q("select 1 from friendships where requester=$1 and created_at >= date_trunc('day', now()) limit 1", [u.id]);
+  const canRequestToday = !(uRow?.d === today || !!sentToday);
   return NextResponse.json({
     friends: rows.filter((r) => r.status === "accepted").map(card),
     incoming: rows.filter((r) => r.status === "pending" && r.addressee === u.id).map(card),
     outgoing: rows.filter((r) => r.status === "pending" && r.requester === u.id).map(card),
     results,
+    canRequestToday,
   });
 }

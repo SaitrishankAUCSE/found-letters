@@ -16,7 +16,7 @@ function Person({ p, children }) {
 }
 export default function Friends() {
   const u = useMe();
-  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [] }), [note, setNote] = useState("");
+  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [], canRequestToday: true }), [note, setNote] = useState("");
   const load = useCallback((term = "") => fetch("/api/friends" + (term ? `?q=${encodeURIComponent(term)}` : "")).then((r) => (r.ok ? r.json() : null)).then((d) => d && setData(d)), []);
   useEffect(() => { if (u) load(); }, [u, load]);
   useEffect(() => { if (!u) return; const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t); }, [q, u, load]);
@@ -32,7 +32,12 @@ export default function Friends() {
       <motion.section className="fr-hero" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
         <span className="eyebrow">Find your people</span>
         <h1>Friends</h1>
-        <p className="sub">Search by pen name, send a request, and become friends. Friends can see each other&apos;s pen names and orbit in My people.</p>
+        <p className="sub">Search by pen name, send a request (1 per day), and chat securely once accepted.</p>
+        <div className="row" style={{ alignItems: "center", marginTop: 8 }}>
+          <span className={"pill-static small" + (data.canRequestToday === false ? " warn" : "")}>
+            {data.canRequestToday === false ? "Daily limit reached (0/1 request left today)" : "Daily limit: 1 friend request left today"}
+          </span>
+        </div>
         <input className="fr-search" placeholder="Search a pen name (2+ letters)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search pen names" />
       </motion.section>
       {note && <p className="po-note">{note}</p>}
@@ -43,10 +48,14 @@ export default function Friends() {
           {!data.results.length && <p className="sub">No one found with that name.</p>}
           {data.results.map((p) => (
             <Person key={p.id} p={p}>
-              {p.rel === "none" && <button className="btn sm" onClick={() => go("request", p.id, "Request sent.")}>Add friend</button>}
+              {p.rel === "none" && (
+                <button className="btn sm" disabled={data.canRequestToday === false} onClick={() => go("request", p.id, "Request sent.")}>
+                  {data.canRequestToday === false ? "Limit reached" : "Add friend"}
+                </button>
+              )}
               {p.rel === "outgoing" && <button className="btn sm ghost" onClick={() => go("remove", p.id, "Request cancelled.")}>Cancel request</button>}
               {p.rel === "incoming" && <><button className="btn sm" onClick={() => go("accept", p.id, "You're now friends.")}>Accept</button><button className="btn sm ghost" onClick={() => go("decline", p.id, "Request declined.")}>Decline</button></>}
-              {p.rel === "friend" && <span className="pill-static">Friends ✓</span>}
+              {p.rel === "friend" && <Link className="btn sm" href={`/chat?with=${encodeURIComponent(p.id)}`}>Chat</Link>}
             </Person>
           ))}
         </section>
@@ -69,6 +78,7 @@ export default function Friends() {
         {!data.friends.length && <p className="sub">No friends yet. Search above, or <Link href="/sky"><u>catch a letter</u></Link> and keep someone you like.</p>}
         {data.friends.map((p) => (
           <Person key={p.id} p={p}>
+            <Link className="btn sm" href={`/chat?with=${encodeURIComponent(p.id)}`}>Chat</Link>
             <button className="btn sm ghost" onClick={() => go("remove", p.id, "Friend removed.")}>Remove</button>
           </Person>
         ))}

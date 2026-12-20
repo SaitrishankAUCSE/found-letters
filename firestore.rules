@@ -16,7 +16,7 @@ service cloud.firestore {
         && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
         && request.resource.data.penLower == request.resource.data.pen.lower()
         && request.resource.data.emoji is string && request.resource.data.createdAt is number;
-      allow update: if signedIn() && request.auth.uid == uid && changed().hasOnly(['points','gold','awards','emoji'])
+      allow update: if signedIn() && request.auth.uid == uid && changed().hasOnly(['points','gold','awards','emoji','lastFriendReqDay'])
         && request.resource.data.get('points', 0) >= 0 && request.resource.data.get('gold', 0) >= 0;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
@@ -110,6 +110,55 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.addressee == request.auth.uid && resource.data.status == 'pending'
         && request.resource.data.status == 'accepted' && changed().hasOnly(['status']);
       allow delete: if signedIn() && (resource.data.requester == request.auth.uid || resource.data.addressee == request.auth.uid);
+    }
+
+    // Secure private chats: ONLY accepted friends can create, read, or send messages.
+    // Doc id is always "{minUid}_{maxUid}". Messages are immutable once sent.
+    function chatPairValid(cid, members) {
+      return members is list && members.size() == 2
+        && members[0] is string && members[1] is string
+        && members[0] < members[1]
+        && cid == members[0] + '_' + members[1];
+    }
+    function areFriends(a, b) {
+      return (exists(/databases/$(database)/documents/friendships/$(a + '_' + b))
+              && get(/databases/$(database)/documents/friendships/$(a + '_' + b)).data.status == 'accepted')
+          || (exists(/databases/$(database)/documents/friendships/$(b + '_' + a))
+              && get(/databases/$(database)/documents/friendships/$(b + '_' + a)).data.status == 'accepted');
+    }
+    match /chats/{cid} {
+      allow get, list: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn()
+        && chatPairValid(cid, request.resource.data.members)
+        && request.auth.uid in request.resource.data.members
+        && areFriends(request.resource.data.members[0], request.resource.data.members[1])
+        && request.resource.data.keys().hasOnly(['members','createdAt','lastMessage','lastAt','lastSender'])
+        && request.resource.data.createdAt is number;
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.members
+        && areFriends(resource.data.members[0], resource.data.members[1])
+        && changed().hasOnly(['lastMessage','lastAt','lastSender'])
+        && request.resource.data.lastSender == request.auth.uid
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 1000
+        && request.resource.data.lastAt is number;
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow get, list: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(cid)).data.members;
+        allow create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(cid)).data.members
+          && areFriends(get(/databases/$(database)/documents/chats/$(cid)).data.members[0],
+                        get(/databases/$(database)/documents/chats/$(cid)).data.members[1])
+          && request.resource.data.keys().hasOnly(['sender','body','createdAt'])
+          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.size() >= 1
+          && request.resource.data.body.size() <= 1000
+          && request.resource.data.createdAt is number;
+        allow update, delete: if false;
+      }
     }
 
     // Lets admins count messages across all letters.

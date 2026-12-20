@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import useMe from "./useMe";
 import usePoints from "./usePoints";
-const WEB = [["/sky", "The sky"], ["/write", "Write"], ["/post-office", "Post Office"], ["/friends", "Friends"], ["/mine", "My people"]];
-const DOCK = [["/sky", "Sky", "✉"], ["/write", "Write", "✎"], ["/post-office", "Post", "✦"], ["/friends", "Friends", "⚭"], ["/profile", "Me", "☺"]];
+const WEB = [["/sky", "The sky"], ["/write", "Write"], ["/post-office", "Post Office"], ["/friends", "Friends"], ["/chat", "Chat"], ["/mine", "My people"]];
+const DOCK = [["/sky", "Sky", "✉"], ["/write", "Write", "✎"], ["/chat", "Chat", "💬"], ["/friends", "Friends", "⚭"], ["/profile", "Me", "☺"]];
 const GUEST_DOCK = [["/sky", "Sky", "✉"], ["/login", "Log in", "→"], ["/signup", "Join", "+"]];
 export default function Nav() {
   const u = useMe(), path = usePathname(), pts = usePoints(!!u);

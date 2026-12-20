@@ -25,3 +25,10 @@ alter table letters add column if not exists gold_until timestamptz;
 create table if not exists friendships(
   requester int not null references users(id) on delete cascade, addressee int not null references users(id) on delete cascade,
   status text not null default 'pending', created_at timestamptz default now(), primary key(requester,addressee));
+alter table users add column if not exists last_friend_req_day text;
+create table if not exists chat_messages(
+  id serial primary key, user_a int not null references users(id) on delete cascade,
+  user_b int not null references users(id) on delete cascade,
+  sender int not null references users(id) on delete cascade,
+  body text not null, created_at timestamptz default now());
+create index if not exists chat_messages_pair on chat_messages(user_a, user_b, created_at);

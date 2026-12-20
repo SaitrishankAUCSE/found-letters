@@ -10,9 +10,14 @@ export async function POST(req, { params }) {
   if (!other || other === u.id) return bad("Pick someone else.");
   const a = params.action;
   if (a === "request") {
+    const today = new Date().toISOString().slice(0, 10);
     const [ex] = await q("select 1 from friendships where (requester=$1 and addressee=$2) or (requester=$2 and addressee=$1)", [u.id, other]);
     if (ex) return bad("You're already connected or a request is pending.", 409);
+    const [uRow] = await q("select last_friend_req_day as d from users where id=$1", [u.id]);
+    const [sentToday] = await q("select 1 from friendships where requester=$1 and created_at >= date_trunc('day', now()) limit 1", [u.id]);
+    if (uRow?.d === today || sentToday) return bad("You can send only one friend request per day. Try again tomorrow.", 429);
     await q("insert into friendships(requester,addressee,status) values($1,$2,'pending')", [u.id, other]);
+    await q("update users set last_friend_req_day=$1 where id=$2", [today, u.id]);
   } else if (a === "accept") {
     await q("update friendships set status='accepted' where requester=$1 and addressee=$2 and status='pending'", [other, u.id]);
   } else if (a === "decline") {

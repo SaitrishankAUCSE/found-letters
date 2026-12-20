@@ -7,8 +7,8 @@ const users = [
   { id: 3, email: "seed@local", pass: "!", pen: "wallkeeper", emoji: "🌙", verified: true },
 ];
 let nid = 100, sess = null;
-const letters = [], messages = [], reports = [];
-const friendships = [{ requester: 2, addressee: 1, status: "pending" }];
+const letters = [], messages = [], reports = [], chatMsgs = [];
+const friendships = [{ requester: 2, addressee: 1, status: "pending", createdAt: now - H }];
 const L = (o) => { const l = { id: nid++, claimer: null, ka: false, kc: false, removed: false, evergreen: false, at: now - H, ...o }; letters.push(l); return l; };
 const M = (letter, sender, body) => messages.push({ id: nid++, letter, sender, body });
 [["kind", "I found a single red glove on the bridge. I hope whoever lost it has the other one."], ["random", "To the person in seat 14C on the night train: you left a book with the last page folded. I finished it. It was good."],
@@ -122,18 +122,49 @@ async function handle(url, b) {
     if (!p[1]) {
       const term = (new URLSearchParams(qs || "").get("q") || "").trim().toLowerCase();
       const results = term.length >= 2 ? users.filter((x) => x.id !== u.id && x.pen.toLowerCase().startsWith(term)).slice(0, 10).map((x) => ({ ...card(x), rel: rel(x.id) })) : [];
-      return J({ friends: people((f) => f.status === "accepted"), incoming: people((f) => f.status === "pending" && f.addressee === u.id), outgoing: people((f) => f.status === "pending" && f.requester === u.id), results });
+      const usedToday = u.lastFriendReqDay === today();
+      return J({ friends: people((f) => f.status === "accepted"), incoming: people((f) => f.status === "pending" && f.addressee === u.id), outgoing: people((f) => f.status === "pending" && f.requester === u.id), results, canRequestToday: !usedToday });
     }
     const id = Number(b.id), other = users.find((x) => x.id === id);
     if (!other || id === u.id) return E("Pick someone else.");
     if (p[1] === "request") {
       if (rel(id) !== "none") return E("You're already connected or a request is pending.", 409);
-      friendships.push({ requester: u.id, addressee: id, status: "pending" }); return J({ ok: 1 });
+      if (u.lastFriendReqDay === today()) return E("You can send only one friend request per day. Try again tomorrow.", 429);
+      friendships.push({ requester: u.id, addressee: id, status: "pending", createdAt: Date.now() });
+      u.lastFriendReqDay = today();
+      return J({ ok: 1 });
     }
     if (p[1] === "accept") { const f = friendships.find((x) => x.requester === id && x.addressee === u.id && x.status === "pending"); if (f) f.status = "accepted"; return J({ ok: 1 }); }
     if (p[1] === "decline") { const i = friendships.findIndex((x) => x.requester === id && x.addressee === u.id && x.status === "pending"); if (i >= 0) friendships.splice(i, 1); return J({ ok: 1 }); }
     if (p[1] === "remove") { for (let i = friendships.length - 1; i >= 0; i--) { const f = friendships[i]; if ((f.requester === u.id && f.addressee === id) || (f.requester === id && f.addressee === u.id)) friendships.splice(i, 1); } return J({ ok: 1 }); }
     return E("Not found", 404);
+  }
+  if (p[0] === "chat") {
+    if (!u) return E("Please log in.", 401);
+    const isFr = (id) => friendships.some((f) => f.status === "accepted" && ((f.requester === u.id && f.addressee === id) || (f.addressee === u.id && f.requester === id)));
+    const cidOf = (a, c) => (a < c ? `${a}_${c}` : `${c}_${a}`);
+    if (b.__method === "POST") {
+      const other = Number(b.with), clean = String(b.body || "").trim();
+      if (!other || !isFr(other)) return E("Only accepted friends can chat.", 403);
+      if (!clean || clean.length > 1000) return E("Type a message (1–1,000 characters).");
+      const at = Date.now();
+      chatMsgs.push({ id: nid++, cid: cidOf(u.id, other), sender: u.id, body: clean, at });
+      return J({ ok: 1, chatId: cidOf(u.id, other), at });
+    }
+    const withId = Number(new URLSearchParams(qs || "").get("with") || 0);
+    if (withId) {
+      if (!isFr(withId)) return E("Only accepted friends can chat.", 403);
+      const pr = users.find((x) => x.id === withId) || { id: withId, pen: "friend", emoji: "🙂" };
+      const cid = cidOf(u.id, withId);
+      return J({ chatId: cid, partner: { id: pr.id, pen: pr.pen, emoji: pr.emoji }, messages: chatMsgs.filter((m) => m.cid === cid).map((m) => ({ id: m.id, mine: m.sender === u.id, body: m.body, at: m.at })) });
+    }
+    const friends = friendships.filter((f) => f.status === "accepted" && (f.requester === u.id || f.addressee === u.id))
+      .map((f) => users.find((x) => x.id === (f.requester === u.id ? f.addressee : f.requester))).filter(Boolean);
+    const threads = friends.map((f) => {
+      const cid = cidOf(u.id, f.id), ms = chatMsgs.filter((m) => m.cid === cid), last = ms[ms.length - 1];
+      return { id: f.id, chatId: cid, pen: f.pen, emoji: f.emoji, lastMessage: last?.body || "", lastAt: last?.at || 0, lastMine: last?.sender === u.id };
+    });
+    return J({ threads });
   }
   if (p[0] === "post-office") {
     if (!u) return E("Please log in.", 401);

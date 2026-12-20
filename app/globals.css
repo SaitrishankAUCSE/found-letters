@@ -294,3 +294,33 @@ html.compact .sky{height:min(50vh,380px)}
   .auth-card{padding:22px;border-radius:24px}
 }
 @media (max-width:420px){.auth-paper:nth-of-type(n+3){display:none}}
+
+/* ===== v6: secure friend chat ===== */
+.chat-shell{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:stretch;margin-top:8px}
+.chat-list,.chat-pane{margin:0;display:flex;flex-direction:column;min-height:460px;max-height:68vh}
+.chat-list{padding:14px;overflow-y:auto}
+.chat-list-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.chat-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;background:transparent;padding:10px 8px;border-radius:14px;cursor:pointer;margin-top:4px;font:inherit;color:var(--ink)}
+.chat-item:hover{background:#faf6f2}
+.chat-item.on{background:#f6ece5;border-color:#edd8ca}
+.chat-item-meta{flex:1;min-width:0;display:flex;flex-direction:column}
+.chat-item-meta b{font-family:Georgia,serif;font-weight:400}
+.chat-item-meta small{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-time{font-size:.74rem;color:var(--mut);flex-shrink:0}
+.chat-pane{padding:16px}
+.chat-empty{margin:auto;text-align:center;max-width:300px}
+.chat-pane-head{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.chat-partner{display:flex;align-items:center;gap:10px}
+.chat-sec{font-size:.75rem;color:#2f7d4f}
+.chat-back{display:none}
+.chat-scroll{flex:1;overflow-y:auto;padding:12px 2px;display:flex;flex-direction:column;gap:4px}
+.msg-t{font-size:.68rem;opacity:.68;margin-top:2px;text-align:right}
+.chat-form{display:flex;gap:8px;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
+.chat-form input{margin:0;flex:1;border-radius:999px;padding:11px 16px}
+@media (max-width:900px){
+  .chat-shell{grid-template-columns:1fr}
+  .chat-list,.chat-pane{min-height:420px;max-height:70vh}
+  .chat-shell.has-active .chat-list{display:none}
+  .chat-shell:not(.has-active) .chat-pane{display:none}
+  .chat-back{display:inline-block}
+}
