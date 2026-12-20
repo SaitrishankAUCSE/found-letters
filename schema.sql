@@ -17,3 +17,7 @@ create table if not exists reports(
 alter table users add column if not exists verified boolean default false;
 create table if not exists tokens(
   hash text primary key, kind text not null, user_id int not null references users(id) on delete cascade, expires timestamptz not null);
+alter table users add column if not exists points int not null default 0;
+alter table users add column if not exists gold int not null default 0;
+alter table users add column if not exists awards jsonb not null default '{}'::jsonb;
+alter table letters add column if not exists gold boolean not null default false;

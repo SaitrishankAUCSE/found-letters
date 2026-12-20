@@ -12,18 +12,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['pen','penLower','emoji','createdAt','onboarded'])
+        && request.resource.data.keys().hasOnly(['pen','penLower','emoji','createdAt'])
         && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
         && request.resource.data.penLower == request.resource.data.pen.lower()
         && request.resource.data.emoji is string && request.resource.data.createdAt is number;
-      allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pen','penLower','emoji','age','gender','moods','vibe','writeTime','onboarded','stamps','gameState','extraLetters','goldStamps'])
-        && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
-        && request.resource.data.penLower == request.resource.data.pen.lower()
-        && (!('age' in request.resource.data) || (request.resource.data.age is number && request.resource.data.age >= 18 && request.resource.data.age <= 120))
-        && (!('stamps' in request.resource.data) || (request.resource.data.stamps is number && request.resource.data.stamps >= 0))
-        && (!('goldStamps' in request.resource.data) || (request.resource.data.goldStamps is number && request.resource.data.goldStamps >= 0))
-        && request.resource.data.emoji is string;
+      allow update: if signedIn() && request.auth.uid == uid && changed().hasOnly(['points','gold','awards'])
+        && request.resource.data.get('points', 0) >= 0 && request.resource.data.get('gold', 0) >= 0;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
@@ -39,8 +33,7 @@ service cloud.firestore {
       allow get, list: if (resource.data.claimer == null && resource.data.removed == false) || isMember(resource.data) || isAdmin();
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['author','body','tag','createdAt','claimer','keepA','keepC','removed','evergreen','reportCount','gold'])
-        && (!('gold' in request.resource.data) || request.resource.data.gold is bool)
+        && request.resource.data.keys().hasOnly(['author','body','tag','createdAt','claimer','keepA','keepC','removed','evergreen','reportCount'])
         && request.resource.data.author == request.auth.uid
         && request.resource.data.body is string && request.resource.data.body.size() >= 5 && request.resource.data.body.size() <= 280
         && request.resource.data.tag in ['kind','funny','random','advice','lonely']
@@ -55,6 +48,8 @@ service cloud.firestore {
         // each person can only switch on their own "keep"
         || (request.auth.uid == resource.data.author && changed().hasOnly(['keepA']) && request.resource.data.keepA == true)
         || (request.auth.uid == resource.data.claimer && changed().hasOnly(['keepC']) && request.resource.data.keepC == true)
+        || (request.auth.uid == resource.data.author && resource.data.claimer == null && changed().hasOnly(['gold'])
+          && request.resource.data.gold == true && resource.data.gold != true)
         // the author can take down an unclaimed letter
         || (request.auth.uid == resource.data.author && resource.data.claimer == null
           && changed().hasOnly(['removed']) && request.resource.data.removed == true)

@@ -2,7 +2,7 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const H = 36e5, now = Date.now();
 const users = [
-  { id: 1, email: "demo@demo.com", pass: "demo1234", pen: "demo", emoji: "🦊", verified: true, admin: true },
+  { id: 1, email: "demo@demo.com", pass: "demo1234", pen: "demo", emoji: "🦊", verified: true, admin: true, points: 120, gold: 1, awards: {} },
   { id: 2, email: "mira@x.com", pass: "x", pen: "mira", emoji: "🐙", verified: true },
   { id: 3, email: "seed@local", pass: "!", pen: "wallkeeper", emoji: "🌙", verified: true },
 ];
@@ -24,6 +24,8 @@ M(t.id, 2, "Every single day. The handshake screech was oddly comforting.");
 const spam = L({ author: 2, tag: "random", body: "Check out my amazing offer, totally free, message me!" });
 reports.push({ letter: spam.id, by: 3 }, { letter: spam.id, by: 1 });
 
+const PO = { guess: 5, match: 5, six: 4 };
+const today = () => new Date().toISOString().slice(0, 10);
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 const E = (m, s = 400) => J({ error: m }, s);
 const cur = () => users.find((u) => u.id === sess);
@@ -49,7 +51,7 @@ async function handle(url, b) {
       if (!/^[A-Za-z0-9_]{3,16}$/.test(pen)) return E("Pen name: 3 to 16 letters, numbers or underscores.");
       if (String(b.password || "").length < 8) return E("Password needs at least 8 characters.");
       if (users.some((x) => x.email === email || x.pen.toLowerCase() === pen.toLowerCase())) return E("That email or pen name is taken.", 409);
-      const n = { id: nid++, email, pass: b.password, pen, emoji: b.emoji || "🦊", verified: true }; users.push(n); sess = n.id; return J({ ok: 1 });
+      const n = { id: nid++, email, pass: b.password, pen, emoji: b.emoji || "🦊", verified: true, points: 0, gold: 0, awards: {} }; users.push(n); sess = n.id; return J({ ok: 1 });
     }
   }
   if (p[0] === "letters" && p.length === 1) {
@@ -61,11 +63,20 @@ async function handle(url, b) {
     }
     const tag = new URLSearchParams(qs || "").get("tag"), uid = u?.id || 0, tagN = {}, mine = new Set();
     if (u) letters.filter((l) => l.author === u.id || l.claimer === u.id).forEach((l) => { tagN[l.tag] = (tagN[l.tag] || 0) + 1; words(l.body).forEach((w) => mine.add(w)); });
-    const rows = letters.filter((l) => !l.claimer && !l.removed && repN(l.id) < 3 && (!TAGS.includes(tag) || l.tag === tag)).sort((a, c) => c.at - a.at).map((l) => {
+    const rows = letters.filter((l) => !l.claimer && !l.removed && repN(l.id) < 3 && (!TAGS.includes(tag) || l.tag === tag)).sort((a, c) => (!!c.gold - !!a.gold) || c.at - a.at).map((l) => {
       let score = (tagN[l.tag] || 0) * 2; words(l.body).forEach((w) => { if (mine.has(w)) score++; });
-      return { id: l.id, body: l.body, tag: l.tag, at: l.at, mine: l.author === uid, score: l.author === uid ? 0 : score };
+      return { id: l.id, body: l.body, gold: !!l.gold, tag: l.tag, at: l.at, mine: l.author === uid, score: l.author === uid ? 0 : score };
     });
     return J({ letters: rows });
+  }
+  if (p[0] === "letters" && p[2] === "gold") {
+    if (!u) return E("Please log in.", 401);
+    u.gold ||= 0;
+    const l = letters.find((x) => x.id === Number(p[1]));
+    if (!l || l.author !== u.id || l.claimer || l.removed) return E("You can only place gold on your own open letter.", 403);
+    if (l.gold) return E("This letter already has gold.", 409);
+    if (u.gold < 1) return E("You have no Gold Stamps yet. Buy one in the Post Office.", 402);
+    l.gold = true; u.gold -= 1; return J({ ok: 1 });
   }
   if (p[0] === "letters" && p.length === 3) {
     if (!u) return E("Please log in.", 401);
@@ -95,6 +106,21 @@ async function handle(url, b) {
         canKeep: !kept && myN > 0 && myN < m.length, keepMine: isA ? l.ka : l.kc, partner: kept && other ? { pen: other.pen, emoji: other.emoji } : null };
     });
     return J({ letters: out });
+  }
+  if (p[0] === "post-office") {
+    if (!u) return E("Please log in.", 401);
+    u.points ||= 0; u.gold ||= 0; u.awards ||= {};
+    const state = () => ({ points: u.points, gold: u.gold, awards: u.awards });
+    if (p[1] === "award" && b.__method === "POST") {
+      const amt = PO[b.game]; if (!amt) return E("Unknown game.");
+      if (u.awards[b.game] === today()) return E("You already earned this today. Come back tomorrow.", 409);
+      u.awards[b.game] = today(); u.points += amt; return J({ ok: 1 });
+    }
+    if (p[1] === "buy-gold" && b.__method === "POST") {
+      if (u.points < 100) return E("You need 100 Stamps for a Gold Stamp.");
+      u.points -= 100; u.gold += 1; return J({ ok: 1 });
+    }
+    return J(state());
   }
   if (p[0] === "admin") {
     if (!u?.admin) return E("Forbidden", 403);

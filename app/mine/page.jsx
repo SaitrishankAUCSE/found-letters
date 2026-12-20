@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import Burst from "@/components/Burst";
-import { TAGS } from "@/components/Sky";
 import useMe from "@/components/useMe";
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 function Orbit({ people }) {
@@ -34,20 +33,10 @@ function Card({ t, reload }) {
     if (a === "keep") setBurst((b) => b + 1);
     setTxt(""); setErr(""); reload();
   }
-  const myCount = t.msgs.filter((m) => m.mine).length;
-  const tagInfo = TAGS[t.tag] || TAGS.random;
   return (
     <motion.section layout className="panel" style={{ position: "relative" }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -2 }}>
       {burst > 0 && <Burst key={burst} />}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-        <p className="sub" style={{ margin: 0 }}>{t.role === "author" ? "A letter you left" : "A letter you found"}{t.status === "open" ? " · still drifting" : ""}{t.partner ? ` · pen friends with ${t.partner.emoji} ${t.partner.pen}` : ""}</p>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          {t.status !== "open" && (
-            <span className="sub" style={{ fontSize: ".75rem" }}>{t.partner ? "Open chat" : `${Math.min(myCount, 3)}/3 messages`}</span>
-          )}
-          <span style={{ background: tagInfo[1], color: "#2b2620", fontSize: ".72rem", padding: "2px 9px", borderRadius: 999 }}>{tagInfo[0]}</span>
-        </div>
-      </div>
+      <p className="sub">{t.role === "author" ? "A letter you left" : "A letter you found"}{t.status === "open" ? " · still drifting" : ""}{t.partner ? ` · pen friends with ${t.partner.emoji} ${t.partner.pen}` : ""}</p>
       <div className="quote">{t.body}</div>
       {t.msgs.map((m, i) => (<motion.div key={i} className={"msg" + (m.mine ? " me" : "")} initial={{ opacity: 0, x: m.mine ? 20 : -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>{m.body}</motion.div>))}
       {t.canReply && (<><textarea maxLength={280} placeholder="Write back..." value={txt} onChange={(e) => setTxt(e.target.value)} /><button className="btn" onClick={() => act("message", { body: txt })}>Send</button> </>)}

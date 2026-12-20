@@ -21,7 +21,8 @@ import Admin from "../app/admin/page";
 import How from "../app/how/page";
 import Privacy from "../app/privacy/page";
 import Terms from "../app/terms/page";
-const R = { "/": Home, "/sky": SkyPage, "/write": Write, "/mine": Mine, "/login": Login, "/signup": Signup, "/forgot": Forgot, "/reset": Reset, "/verify": Verify, "/settings": Settings, "/admin": Admin, "/how": How, "/privacy": Privacy, "/terms": Terms };
+import PostOffice from "../app/post-office/page";
+const R = { "/": Home, "/sky": SkyPage, "/write": Write, "/mine": Mine, "/login": Login, "/signup": Signup, "/forgot": Forgot, "/reset": Reset, "/verify": Verify, "/settings": Settings, "/admin": Admin, "/how": How, "/privacy": Privacy, "/terms": Terms, "/post-office": PostOffice };
 const cur = () => location.hash.slice(1) || "/";
 function App() {
   const [p, setP] = useState(cur());

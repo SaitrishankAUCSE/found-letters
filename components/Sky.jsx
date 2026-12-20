@@ -10,17 +10,19 @@ const hashId = (id) => {
 };
 const rng = (id) => { let x = (hashId(id) * 2654435761) % 4294967296; return () => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296; };
 function Letter({ l, i, mx, my, onPick, canDrag }) {
-  const d = 0.3 + l.z * 0.7;
+  const d = 0.3 + l.z * 0.7, gold = !!l.gold;
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
   return (
-    <motion.div className="ltr" style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: l.gold ? 20 : Math.round(d * 10) }}>
+    <motion.div className={"ltr" + (gold ? " ltr-gold" : "")}
+      style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: gold ? 25 : Math.round(d * 10) }}>
       <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={{ scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
-        onTap={() => onPick && onPick(l)} initial={{ opacity: 0, scale: 0.4, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
-        <motion.div className={"paper" + (l.gold ? " gold" : "") + (l.score >= 3 && !l.gold ? " match" : "")} style={{ background: l.t[1] }} animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }}
-          transition={{ repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
-          {l.gold && <span className="gold-seal">✦ Gold</span>}
-          <p>{l.body}</p><small>{l.t[0]}{l.mine ? " · yours" : ""}</small>
-          {l.score >= 3 && !l.gold && <span className="pill">✨ Feels like you</span>}
+        onTap={() => onPick && onPick(l)} initial={{ opacity: 0, scale: 0.4, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
+        <motion.div className={"paper" + (gold ? " gold" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
+          animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={{ repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
+          <p>{l.body}</p>
+          <small>{gold ? "✦ Gold letter" : l.t[0]}{l.mine ? " · yours" : ""}</small>
+          {gold ? <span className="gseal">✦ Gold</span> : l.score >= 3 && <span className="pill">✨ Feels like you</span>}
         </motion.div>
       </motion.div>
     </motion.div>
@@ -29,17 +31,19 @@ function Letter({ l, i, mx, my, onPick, canDrag }) {
 export default function Sky({ letters, onPick, compact }) {
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
-  const items = letters.slice(0, compact ? 8 : 40).map((l) => {
+  const sorted = [...letters].sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0));
+  const items = sorted.slice(0, compact ? 8 : 40).map((l) => {
     const r = rng(hashId(l.id) + 7);
     return { ...l, x: r(), y: r(), z: r(), rot: (r() - 0.5) * 8, dur: 5 + r() * 4, t: TAGS[l.tag] || TAGS.random };
   });
   const by = {}, lines = [];
-  items.forEach((i) => (by[i.tag] = by[i.tag] || []).push(i));
+  items.filter((l) => !l.gold).forEach((i) => (by[i.tag] = by[i.tag] || []).push(i));
   Object.values(by).forEach((g) => { g.sort((a, b) => a.x - b.x); for (let i = 1; i < g.length; i++) lines.push([g[i - 1], g[i]]); });
   const px = (i) => 7 + i.x * 86, py = (i) => 8 + i.y * 76;
   const move = (e) => { const r = e.currentTarget.getBoundingClientRect(); rx.set(((e.clientX - r.left) / r.width) * 2 - 1); ry.set(((e.clientY - r.top) / r.height) * 2 - 1); };
   return (
     <div className={"sky" + (compact ? " compact" : "")} onPointerMove={move} onPointerLeave={() => { rx.set(0); ry.set(0); }}>
+      <div className="aurora" />
       {Array.from({ length: 34 }).map((_, i) => (<span key={i} className="star" style={{ left: (i * 37) % 100 + "%", top: (i * 53) % 100 + "%", animationDelay: i * 0.3 + "s" }} />))}
       <svg className="lines" viewBox="0 0 100 100" preserveAspectRatio="none">
         {lines.map(([a, b], i) => (<motion.line key={a.id + "-" + b.id} x1={px(a)} y1={py(a)} x2={px(b)} y2={py(b)} stroke="#d8bfae" strokeWidth=".3"
