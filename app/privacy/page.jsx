@@ -3,17 +3,17 @@ export default function Privacy() {
   return (
     <div className="wrap prose">
       <h1>Privacy</h1>
-      <p className="sub">Plain-language summary. Have a lawyer review this before launch and add your contact email.</p>
+      <p className="sub">Plain-language summary of how Found Letters handles your data.</p>
       <h2>What we store</h2>
-      <ul><li>Your email, a hashed password, your pen name and icon.</li><li>The letters you write and the messages in your threads.</li><li>Reports you file, so we can hide harmful letters.</li></ul>
+      <ul><li>Your email, account credentials, pen name, icon, Stamps, and Gold Stamps.</li><li>The letters you write, your friend list, and private chat messages.</li><li>Reports you file, so we can hide harmful letters.</li></ul>
       <h2>What other people see</h2>
-      <p>Letters are shown without any name. Your pen name is only revealed to someone when you both choose to keep each other.</p>
+      <p>Letters in the sky are shown without any name. Your pen name is revealed only when you become friends or both choose to keep each other.</p>
+      <h2>Private chat security</h2>
+      <p>Direct chat is restricted to accepted friends. Database security rules prevent anyone outside the friendship from reading or sending messages, and sent messages cannot be edited by others. Removing a friend immediately revokes chat access.</p>
       <h2>Cookies and tracking</h2>
-      <p>One sign-in cookie keeps you logged in. We use no advertising or analytics trackers.</p>
+      <p>We use essential authentication storage to keep you signed in and local preferences for comfort settings. We use no advertising trackers.</p>
       <h2>Your choices</h2>
-      <p>You can delete your account and everything you wrote from Settings at any time.</p>
-      <h2>Who can read messages</h2>
-      <p>Administrators of this site can access stored data to handle reports and keep the community safe. Don't share personal details in letters.</p>
+      <p>You can export your data or delete your account and letters from Settings at any time.</p>
     </div>
   );
 }

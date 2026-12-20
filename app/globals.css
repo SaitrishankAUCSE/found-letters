@@ -312,6 +312,7 @@ html.compact .sky{height:min(50vh,380px)}
 .chat-pane-head{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .chat-partner{display:flex;align-items:center;gap:10px}
 .chat-sec{font-size:.75rem;color:#2f7d4f}
+.chat-unread{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
 .chat-back{display:none}
 .chat-scroll{flex:1;overflow-y:auto;padding:12px 2px;display:flex;flex-direction:column;gap:4px}
 .msg-t{font-size:.68rem;opacity:.68;margin-top:2px;text-align:right}

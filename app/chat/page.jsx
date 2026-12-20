@@ -11,9 +11,23 @@ const fmtTime = (ms) => {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 
+const READ_KEY = "fl_chat_read_v1";
+const getReadMap = () => {
+  try { return JSON.parse(localStorage.getItem(READ_KEY) || "{}"); } catch { return {}; }
+};
+const markRead = (chatId, at = Date.now()) => {
+  if (!chatId) return;
+  try {
+    const m = getReadMap();
+    m[chatId] = Math.max(m[chatId] || 0, at);
+    localStorage.setItem(READ_KEY, JSON.stringify(m));
+  } catch {}
+};
+
 export default function ChatPage() {
   const u = useMe();
   const [threads, setThreads] = useState([]);
+  const [readMap, setReadMap] = useState({});
   const [activeId, setActiveId] = useState("");
   const [partner, setPartner] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -32,6 +46,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (!u) return;
+    setReadMap(getReadMap());
     loadThreads();
     const w = new URLSearchParams(window.location.search).get("with") || "";
     if (w) setActiveId(w);
@@ -49,28 +64,45 @@ export default function ChatPage() {
         if (!ok) { setErr(data.error || "Couldn't open this chat."); setPartner(null); setMessages([]); return; }
         setPartner(data.partner);
         setMessages(data.messages || []);
+        if (data.chatId) { markRead(data.chatId, Date.now()); setReadMap(getReadMap()); }
       })
       .finally(() => { if (!cancelled) setLoading(false); });
 
     let unsub = null;
     if (typeof window !== "undefined" && typeof window.__flSubscribeChat === "function") {
       unsub = window.__flSubscribeChat(activeId, (live) => {
-        if (!cancelled) setMessages(live);
+        if (!cancelled) {
+          setMessages(live);
+          const t = threads.find((x) => String(x.id) === String(activeId));
+          if (t?.chatId) { markRead(t.chatId, Date.now()); setReadMap(getReadMap()); }
+        }
       });
     }
     return () => {
       cancelled = true;
       if (typeof unsub === "function") unsub();
     };
-  }, [u, activeId]);
+  }, [u, activeId]); // eslint-disable-line
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
   const openChat = (id) => {
+    const t = threads.find((x) => String(x.id) === String(id));
+    if (t?.chatId) { markRead(t.chatId, Date.now()); setReadMap(getReadMap()); }
     setActiveId(String(id));
     window.history.replaceState({}, "", `/chat?with=${encodeURIComponent(id)}`);
+  };
+
+  const removeFriend = async () => {
+    if (!activeId || !window.confirm("Remove this friend and close your chat? They will no longer be able to message you.")) return;
+    await fetch("/api/friends/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: activeId }) });
+    setActiveId("");
+    setPartner(null);
+    setMessages([]);
+    window.history.replaceState({}, "", "/chat");
+    loadThreads();
   };
 
   const backToList = () => {
@@ -144,21 +176,24 @@ export default function ChatPage() {
               No friends yet. Send a friend request (1 per day) on <Link href="/friends"><u>Friends</u></Link>.
             </p>
           )}
-          {threads.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={"chat-item" + (String(t.id) === String(activeId) ? " on" : "")}
-              onClick={() => openChat(t.id)}
-            >
-              <span className="fr-av">{t.emoji}</span>
-              <span className="chat-item-meta">
-                <b>{t.pen}</b>
-                <small>{t.lastMessage ? (t.lastMine ? "You: " : "") + t.lastMessage : "Say hello"}</small>
-              </span>
-              {t.lastAt > 0 && <span className="chat-time">{fmtTime(t.lastAt)}</span>}
-            </button>
-          ))}
+          {threads.map((t) => {
+            const unread = !t.lastMine && t.lastAt > (readMap[t.chatId] || 0) && String(t.id) !== String(activeId);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={"chat-item" + (String(t.id) === String(activeId) ? " on" : "")}
+                onClick={() => openChat(t.id)}
+              >
+                <span className="fr-av">{t.emoji}</span>
+                <span className="chat-item-meta">
+                  <b>{t.pen}{unread && <span className="chat-unread" aria-label="Unread message" />}</b>
+                  <small>{t.lastMessage ? (t.lastMine ? "You: " : "") + t.lastMessage : "Say hello"}</small>
+                </span>
+                {t.lastAt > 0 && <span className="chat-time">{fmtTime(t.lastAt)}</span>}
+              </button>
+            );
+          })}
         </aside>
 
         <section className="panel chat-pane">
@@ -173,7 +208,7 @@ export default function ChatPage() {
               <div className="chat-pane-head">
                 <button type="button" className="btn sm ghost chat-back" onClick={backToList}>← Back</button>
                 {partner && (
-                  <div className="chat-partner">
+                  <div className="chat-partner" style={{ flex: 1 }}>
                     <span className="fr-av">{partner.emoji}</span>
                     <div>
                       <strong>{partner.pen}</strong>
@@ -181,6 +216,7 @@ export default function ChatPage() {
                     </div>
                   </div>
                 )}
+                {partner && <button type="button" className="btn sm ghost" onClick={removeFriend}>Remove</button>}
               </div>
 
               <div className="chat-scroll">
