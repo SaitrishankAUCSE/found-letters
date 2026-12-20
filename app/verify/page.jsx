@@ -12,7 +12,7 @@ export default function Verify() {
   return (
     <div className="wrap"><div className="panel" style={{ maxWidth: 440, margin: "30px auto", textAlign: "center" }}>
       <h2>{s === "working" ? "Verifying..." : s === "ok" ? "Email verified" : "That link has expired"}</h2>
-      <p className="sub">{s === "ok" ? "You can now write and reply to letters." : s === "bad" ? "Request a new link from Settings." : ""}</p>
+      <p className="sub">{s === "ok" ? "Thanks. Your account is now easier to recover." : s === "bad" ? "Request a new link from Settings." : ""}</p>
       <Link className="btn" href="/sky">Go to the sky</Link>
     </div></div>
   );

@@ -12,7 +12,8 @@
   "build:demo": "cross-env NEXT_PUBLIC_DEMO=1 next build",
   "dev:firebase": "cross-env NEXT_PUBLIC_BACKEND=firebase next dev",
   "build:firebase": "node scripts/build-firebase.mjs",
-  "firebase:setup": "node scripts/firebase-setup.mjs"
+  "firebase:setup": "node scripts/firebase-setup.mjs",
+  "firebase:migrate-aid": "node scripts/migrate-aid.mjs"
  },
  "dependencies": {
   "bcryptjs": "^2.4.3",

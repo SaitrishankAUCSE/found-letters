@@ -32,6 +32,12 @@ export default function SkyPage() {
       return () => { if (typeof unsub === "function") unsub(); };
     }
   }, [load, tag]);
+  useEffect(() => {
+    if (!pick || sent) return;
+    const onKey = (e) => { if (e.key === "Escape") setPick(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pick, sent]);
   const choose = (l) => { if (l.mine) return; if (!u) return router.push("/signup"); setPick(l); setText(""); setErr(""); setSent(false); };
   const surprise = () => { const o = ls.filter((l) => !l.mine); if (o.length) choose(o[Math.floor(Math.random() * o.length)]); };
   async function send() {
@@ -51,7 +57,7 @@ export default function SkyPage() {
       <AnimatePresence>
         {pick && (
           <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>
-            <motion.div className="sheet" initial={{ scale: 0.8, y: 50, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} transition={{ type: "spring", damping: 18 }}>
+            <motion.div className="sheet" role="dialog" aria-modal="true" aria-label="Reply to a letter" initial={{ scale: 0.8, y: 50, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} transition={{ type: "spring", damping: 18 }}>
               {sent ? (
                 <motion.div style={{ textAlign: "center", padding: 24 }} initial={{ scale: 0.5 }} animate={{ scale: 1 }}>
                   <Burst /><motion.div style={{ fontSize: 60 }} animate={{ y: [0, -16, 0], rotate: [0, 8, -8, 0] }} transition={{ repeat: Infinity, duration: 1.2 }}>✉️</motion.div>
@@ -61,8 +67,8 @@ export default function SkyPage() {
                 <div className="flap"><motion.i initial={{ rotateX: 0 }} animate={{ rotateX: 180 }} transition={{ delay: 0.25, duration: 0.6 }} /></div>
                 <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>
                   <h2>Someone left this for you</h2><div className="quote">{pick.body}</div>
-                  <textarea maxLength={280} placeholder="Write back..." value={text} onChange={(e) => setText(e.target.value)} />
-                  <p className="err">{err}</p>
+                  <textarea autoFocus maxLength={280} aria-label="Your reply" placeholder="Write back..." value={text} onChange={(e) => setText(e.target.value)} />
+                  <p className="err" role="alert">{err}</p>
                   <div className="row"><button className="btn ghost" onClick={report}>Report</button><button className="btn ghost" onClick={() => setPick(null)}>Put it back</button><button className="btn" onClick={send}>Send reply</button></div>
                 </motion.div>
               </>)}

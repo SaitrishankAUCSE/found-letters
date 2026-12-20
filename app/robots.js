@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 export default function robots() {
-  return { rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin"] }, sitemap: (process.env.APP_URL || "") + "/sitemap.xml" };
+  return { rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/write", "/post-office", "/friends", "/chat", "/mine", "/profile", "/settings", "/forgot", "/reset", "/verify"] }, sitemap: siteUrl() + "/sitemap.xml" };
 }

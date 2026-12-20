@@ -1,4 +1,5 @@
 export const metadata = { title: "How it works" };
+import Contact from "@/components/Contact";
 export default function How() {
   return (
     <div className="wrap prose">
@@ -16,6 +17,7 @@ export default function How() {
         <li>Don't ask for money or favors.</li>
         <li>Use Report if something worries you. Three reports hide a letter automatically.</li>
       </ul>
+      <Contact lead="Something wrong? Write to us" />
       <p className="warn">If you're in crisis, please reach out to a local helpline or someone you trust. Found Letters is not an emergency service.</p>
     </div>
   );

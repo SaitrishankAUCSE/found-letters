@@ -2,34 +2,57 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import useMe, { refreshMe } from "@/components/useMe";
 import { getPrefs, setPrefs } from "@/components/prefs";
 import { EMOJI } from "@/lib/rules";
+
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
   .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }));
-function Section({ title, children }) {
-  return (<motion.section className="panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}><h2>{title}</h2>{children}</motion.section>);
+
+function Section({ title, description, children, danger }) {
+  return (
+    <section className={"pro-card pro-sec" + (danger ? " pro-danger" : "")}>
+      <div className="pro-sec-head">
+        <h2>{title}</h2>
+        {description && <p className="pro-sec-desc">{description}</p>}
+      </div>
+      <div className="pro-sec-body">{children}</div>
+    </section>
+  );
 }
+
 function Row({ label, hint, children }) {
-  return (<div className="set-row"><div><b>{label}</b>{hint && <div className="sub small">{hint}</div>}</div><div>{children}</div></div>);
+  return (
+    <div className="pro-set-row">
+      <div className="pro-set-label">
+        <strong>{label}</strong>
+        {hint && <span className="pro-sec-desc">{hint}</span>}
+      </div>
+      <div className="pro-set-ctrl">{children}</div>
+    </div>
+  );
 }
+
 function Toggle({ on, onChange, label }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className="toggle" onClick={() => onChange(!on)} />;
 }
+
 export default function Settings() {
   const u = useMe(), router = useRouter();
   const [prefs, setP] = useState({ calm: false, large: false, compact: false });
   const [msg, setMsg] = useState(""), [err, setErr] = useState("");
   const [resetEmail, setResetEmail] = useState(""), [confirm, setConfirm] = useState("");
+
   useEffect(() => { setP(getPrefs()); }, []);
   useEffect(() => { if (u === null) router.replace("/login"); }, [u, router]);
+
   const ok = (t) => { setMsg(t); setErr(""); };
   const fail = (t) => { setErr(t); setMsg(""); };
   const setPref = (k, v) => { const n = { ...prefs, [k]: v }; setP(n); setPrefs(n); };
+
   const pickIcon = async (e) => {
     const r = await post("/api/auth/profile", { emoji: e });
-    if (r.ok) { refreshMe(); ok("Icon updated."); } else fail(r.data.error || "Couldn't update your icon.");
+    if (r.ok) { refreshMe(); ok("Profile icon updated."); } else fail(r.data.error || "Couldn't update your icon.");
   };
   const sendReset = async () => {
     const r = await post("/api/auth/forgot", { email: resetEmail });
@@ -41,61 +64,71 @@ export default function Settings() {
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), pen: u.pen, stamps: b, letters: a.letters || [] }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob), el = document.createElement("a");
     el.href = url; el.download = "found-letters-export.json"; document.body.appendChild(el); el.click(); el.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000); ok("Your export was downloaded.");
+    setTimeout(() => URL.revokeObjectURL(url), 1000); ok("Your data export has been downloaded.");
   };
   const logout = async () => { await post("/api/auth/logout"); refreshMe(); router.push("/"); };
   const del = async () => {
     const r = await post("/api/auth/delete");
     if (r.ok) { refreshMe(); router.push("/"); } else fail(r.data.error || "Couldn't delete your account.");
   };
-  if (u === undefined || u === null) return null;
-  return (
-    <div className="wrap set-wrap">
-      <div className="set-head">
-        <div><span className="eyebrow">Settings</span><h1>Make it yours</h1></div>
-        <Link className="btn ghost sm" href="/profile">← Back to profile</Link>
-      </div>
-      {msg && <p className="po-note good-note">{msg}</p>}
-      {err && <p className="err">{err}</p>}
 
-      <Section title="Account">
-        <Row label="Pen name" hint="Shown only to friends you keep. It can't be changed yet."><span className="pill-static">{u.pen}</span></Row>
-        <Row label="Email" hint={u.verified ? "Verified ✓" : "Not verified yet. Verify to write and reply."}>
-          {!u.verified && <button className="btn sm ghost" onClick={resend}>Resend email</button>}
+  if (u === undefined || u === null) return null;
+
+  return (
+    <div className="wrap pro-wrap pro-narrow">
+      <header className="pro-head">
+        <div>
+          <div className="pro-meta"><Link className="pro-back" href="/profile">← Profile</Link></div>
+          <h1 className="pro-title">Account settings</h1>
+          <p className="pro-sub">Manage your account identity, display preferences, data export, and session.</p>
+        </div>
+      </header>
+
+      {msg && <div className="pro-alert ok" role="status">{msg}</div>}
+      {err && <div className="pro-alert err" role="alert">{err}</div>}
+
+      <Section title="Identity & security" description="Details visible only to you and accepted connections.">
+        <Row label="Pen name" hint="Shown only to friends you keep."><span className="pro-mono">{u.pen}</span></Row>
+        <Row label="Email status" hint={u.verified ? "Your email address is verified." : "Verify your email to help protect account recovery."}>
+          {u.verified ? <span className="pro-badge ok">Verified</span> : <button className="btn sm ghost" onClick={resend}>Send verification</button>}
         </Row>
-        <Row label="Password" hint="We'll email you a reset link.">
-          <div className="inline"><input type="email" placeholder="Your email" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} /><button className="btn sm" onClick={sendReset}>Send link</button></div>
+        <Row label="Password reset" hint="We will send a secure reset link to your email.">
+          <div className="inline">
+            <input type="email" aria-label="Account email for reset link" placeholder="you@example.com" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+            <button className="btn sm ghost" onClick={sendReset}>Send link</button>
+          </div>
         </Row>
       </Section>
 
-      <Section title="Profile icon">
-        <p className="sub">Pick the face friends see next to your pen name.</p>
-        <div className="avatars">
+      <Section title="Profile icon" description="Select the icon shown beside your pen name to friends.">
+        <div className="pro-avatars">
           {EMOJI.map((e) => (
-            <motion.button key={e} type="button" whileTap={{ scale: 0.85 }} whileHover={{ scale: 1.1 }}
-              className={"av-pick" + (u.emoji === e ? " on" : "")} onClick={() => pickIcon(e)} aria-label={"Use icon " + e}>{e}</motion.button>
+            <button key={e} type="button" className={"pro-av-opt" + (u.emoji === e ? " on" : "")} onClick={() => pickIcon(e)} aria-label={"Use icon " + e} aria-pressed={u.emoji === e}>{e}</button>
           ))}
         </div>
       </Section>
 
-      <Section title="Comfort & display">
-        <Row label="Calm motion" hint="Turns off floating and sparkle animations."><Toggle label="Calm motion" on={prefs.calm} onChange={(v) => setPref("calm", v)} /></Row>
-        <Row label="Larger text" hint="Makes reading easier on small screens."><Toggle label="Larger text" on={prefs.large} onChange={(v) => setPref("large", v)} /></Row>
-        <Row label="Compact sky" hint="Shorter sky board, so more of the page fits."><Toggle label="Compact sky" on={prefs.compact} onChange={(v) => setPref("compact", v)} /></Row>
+      <Section title="Display & accessibility" description="Saved locally on this browser.">
+        <Row label="Calm motion" hint="Disable floating, parallax, and shimmer animations."><Toggle label="Calm motion" on={prefs.calm} onChange={(v) => setPref("calm", v)} /></Row>
+        <Row label="Larger text" hint="Increase base font size for readability."><Toggle label="Larger text" on={prefs.large} onChange={(v) => setPref("large", v)} /></Row>
+        <Row label="Compact sky" hint="Use a shorter sky board height on smaller viewports."><Toggle label="Compact sky" on={prefs.compact} onChange={(v) => setPref("compact", v)} /></Row>
       </Section>
 
-      <Section title="Your data">
-        <Row label="Download a copy" hint="Your letters, messages and Stamps as a JSON file."><button className="btn sm ghost" onClick={exportData}>Export</button></Row>
-        <Row label="Privacy and terms" hint="How we handle your information."><span className="inline"><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link></span></Row>
+      <Section title="Data & session" description="Export your data or sign out of this device.">
+        <Row label="Export account data" hint="Download letters, threads, and Stamp balances as JSON."><button className="btn sm ghost" onClick={exportData}>Download JSON</button></Row>
+        <Row label="Policies" hint="Review how Found Letters protects your information.">
+          <span className="inline"><Link className="pro-link" href="/privacy">Privacy</Link><span className="sub">·</span><Link className="pro-link" href="/terms">Terms</Link></span>
+        </Row>
+        <Row label="Sign out" hint="End your active session on this browser."><button className="btn sm ghost" onClick={logout}>Log out</button></Row>
       </Section>
 
-      <Section title="Session">
-        <Row label="Log out" hint="You can log back in any time."><button className="btn sm ghost" onClick={logout}>Log out</button></Row>
-      </Section>
-
-      <Section title="Danger zone">
-        <p className="sub">This deletes your account, your unclaimed letters and your messages. It can't be undone. Type DELETE to confirm.</p>
-        <div className="inline"><input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" /><button className="btn danger sm" disabled={confirm !== "DELETE"} onClick={del}>Delete account</button></div>
+      <Section title="Delete account" description="Removes your profile, pen name, friendships, and unclaimed letters. Sent thread messages stay visible to recipients. This action cannot be undone." danger>
+        <Row label="Confirm deletion" hint="Type DELETE in uppercase to enable removal.">
+          <div className="inline">
+            <input aria-label="Type DELETE to confirm account deletion" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" />
+            <button className="btn danger sm" disabled={confirm !== "DELETE"} onClick={del}>Delete account</button>
+          </div>
+        </Row>
       </Section>
     </div>
   );

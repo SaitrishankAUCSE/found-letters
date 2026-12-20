@@ -2,23 +2,60 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-    function isMember(l) { return signedIn() && (request.auth.uid == l.author || request.auth.uid == l.claimer); }
+    function uNow() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function uAfter() { return getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
-    // Admins are created by hand in the Firebase console (or by scripts/firebase-setup.mjs).
-    match /admins/{uid} { allow get: if signedIn() && request.auth.uid == uid; }
+    // Letters and thread messages carry a private random "aid" (author AND finder), never the account uid,
+    // so nobody can map a letter or a reply to a pen name before both people choose to reveal.
+    function myAid() { return uNow().get('aid', ''); }
+    function isAuthor(l) { return signedIn() && myAid() != '' && l.author == myAid(); }
+    function isFinder(l) { return signedIn() && myAid() != '' && l.claimer == myAid(); }
+    function isMember(l) { return isFinder(l) || isAuthor(l); }
+
+    // Server-time helpers (UTC day). Timestamps are written with serverTimestamp(), so a device clock can't cheat.
+    function dayStart() { return request.time.toMillis() - (request.time.toMillis() % 86400000); }
+    function notToday(v) { return !(v is timestamp) || v.toMillis() < dayStart(); }
+
+    // ---- users: private to the owner. Every change must be one of the allowed transitions below. ----
+    function award(o, n, g, amt) {
+      return n.awards.diff(o.get('awards', {})).affectedKeys().hasOnly([g])
+        && n.awards[g] == request.time
+        && notToday(o.get('awards', {}).get(g, 0))
+        && n.points == o.get('points', 0) + amt;
+    }
+    function userUpdateOk(uid) {
+      let o = resource.data;
+      let n = request.resource.data;
+      let c = changed();
+      return (c.hasOnly(['emoji']) && n.emoji is string && n.emoji.size() <= 8)
+        || (c.hasOnly(['points', 'awards']) && (award(o, n, 'guess', 5) || award(o, n, 'match', 5) || award(o, n, 'six', 4)))
+        || (c.hasOnly(['points', 'gold']) && n.points >= 0 && n.points == o.get('points', 0) - 100 && n.gold == o.get('gold', 0) + 1)
+        || (c.hasOnly(['gold']) && n.gold >= 0 && n.gold == o.get('gold', 0) - 1)
+        || (c.hasOnly(['lastFriendReqDay']) && n.lastFriendReqDay == request.time && notToday(o.get('lastFriendReqDay', 0)))
+        || (c.hasOnly(['aid']) && !('aid' in o) && n.aid is string
+            && existsAfter(/databases/$(database)/documents/aids/$(n.aid))
+            && getAfter(/databases/$(database)/documents/aids/$(n.aid)).data.uid == uid);
+    }
 
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['pen','penLower','emoji','createdAt'])
+        && request.resource.data.keys().hasOnly(['pen','penLower','emoji','createdAt','aid'])
         && request.resource.data.pen is string && request.resource.data.pen.matches('^[A-Za-z0-9_]{3,16}$')
         && request.resource.data.penLower == request.resource.data.pen.lower()
-        && request.resource.data.emoji is string && request.resource.data.createdAt is number;
-      allow update: if signedIn() && request.auth.uid == uid && changed().hasOnly(['points','gold','awards','emoji','lastFriendReqDay'])
-        && request.resource.data.get('points', 0) >= 0 && request.resource.data.get('gold', 0) >= 0;
+        && request.resource.data.emoji is string && request.resource.data.createdAt is number
+        && request.resource.data.aid is string && request.resource.data.aid.size() == 32
+        && existsAfter(/databases/$(database)/documents/aids/$(request.resource.data.aid))
+        && getAfter(/databases/$(database)/documents/aids/$(request.resource.data.aid)).data.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid && userUpdateOk(uid);
       allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Anonymous ids are write-once and never readable or deletable, so an id can't be re-claimed by someone else.
+    match /aids/{aid} {
+      allow create: if signedIn() && aid.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
     }
 
     // One doc per lower-case pen name: creating it fails if the name is already taken.
@@ -29,55 +66,66 @@ service cloud.firestore {
     }
 
     match /letters/{id} {
-      // Open letters are public. Once claimed, only the two people involved (and admins) can read them.
-      allow get, list: if (resource.data.claimer == null && resource.data.removed == false) || isMember(resource.data) || isAdmin();
+      // Open letters are public. Once claimed, only the two people involved can read them.
+      allow get, list: if (resource.data.claimer == null && resource.data.removed == false) || isMember(resource.data);
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['author','body','tag','createdAt','claimer','keepA','keepC','removed','evergreen','reportCount'])
-        && request.resource.data.author == request.auth.uid
+        && request.resource.data.author is string && request.resource.data.author.size() == 32
+        && request.resource.data.author == myAid()
         && request.resource.data.body is string && request.resource.data.body.size() >= 5 && request.resource.data.body.size() <= 280
         && request.resource.data.tag in ['kind','funny','random','advice','lonely']
         && request.resource.data.createdAt is number
         && request.resource.data.claimer == null && request.resource.data.keepA == false && request.resource.data.keepC == false
         && request.resource.data.removed == false && request.resource.data.evergreen == false && request.resource.data.reportCount == 0;
 
-      allow update: if isAdmin() || (signedIn() && (
+      allow update: if signedIn() && (
         // claim an open letter that is not yours
-        (resource.data.claimer == null && request.auth.uid != resource.data.author
-          && changed().hasOnly(['claimer']) && request.resource.data.claimer == request.auth.uid)
+        (resource.data.claimer == null && resource.data.removed == false && !isAuthor(resource.data)
+          && changed().hasOnly(['claimer']) && myAid() != '' && request.resource.data.claimer == myAid())
         // each person can only switch on their own "keep"
-        || (request.auth.uid == resource.data.author && changed().hasOnly(['keepA']) && request.resource.data.keepA == true)
-        || (request.auth.uid == resource.data.claimer && changed().hasOnly(['keepC']) && request.resource.data.keepC == true)
-        || (request.auth.uid == resource.data.author && resource.data.claimer == null && changed().hasOnly(['gold','goldUntil'])
-          && request.resource.data.gold == true && (resource.data.gold != true || resource.data.get('goldUntil', 0) < request.time.toMillis()))
+        || (isAuthor(resource.data) && changed().hasOnly(['keepA']) && request.resource.data.keepA == true)
+        || (isFinder(resource.data) && changed().hasOnly(['keepC']) && request.resource.data.keepC == true)
+        // place a Gold Stamp: author only, open letter, 3 days max (plus 12h of clock slack), and it must spend exactly one Gold Stamp
+        || (isAuthor(resource.data) && resource.data.claimer == null && changed().hasOnly(['gold','goldUntil'])
+          && request.resource.data.gold == true
+          && request.resource.data.goldUntil is number
+          && request.resource.data.goldUntil <= request.time.toMillis() + 302400000
+          && (resource.data.get('gold', false) != true || resource.data.get('goldUntil', 0) < request.time.toMillis())
+          && uNow().get('gold', 0) >= 1
+          && uAfter().gold == uNow().get('gold', 0) - 1)
         // the author can take down an unclaimed letter
-        || (request.auth.uid == resource.data.author && resource.data.claimer == null
+        || (isAuthor(resource.data) && resource.data.claimer == null
           && changed().hasOnly(['removed']) && request.resource.data.removed == true)
         // report a letter (once per person, added together with the report document)
-        || (request.auth.uid != resource.data.author && changed().hasOnly(['reportCount'])
+        || (!isAuthor(resource.data) && changed().hasOnly(['reportCount'])
           && request.resource.data.reportCount == resource.data.reportCount + 1
           && !exists(/databases/$(database)/documents/letters/$(id)/reports/$(request.auth.uid))
           && existsAfter(/databases/$(database)/documents/letters/$(id)/reports/$(request.auth.uid)))
-      ));
+      );
 
-      allow delete: if isAdmin();
+      allow delete: if false;
 
       match /messages/{mid} {
-        allow read: if isMember(get(/databases/$(database)/documents/letters/$(id)).data) || isAdmin();
+        allow read: if isMember(get(/databases/$(database)/documents/letters/$(id)).data);
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['sender','body','createdAt'])
-          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.sender == myAid()
           && request.resource.data.body is string && request.resource.data.body.size() >= 5 && request.resource.data.body.size() <= 280
           && request.resource.data.createdAt is number
           && isMember(getAfter(/databases/$(database)/documents/letters/$(id)).data);
       }
 
-      // Pen names are only readable by the other person once BOTH of you pressed "Keep each other".
-      match /reveal/{uid} {
-        allow write: if signedIn() && request.auth.uid == uid
+      // Pen names live in one doc per role ("author" / "finder"). The other person can read yours
+      // only once BOTH of you pressed "Keep each other".
+      match /reveal/{who} {
+        allow write: if signedIn()
           && request.resource.data.keys().hasOnly(['pen','emoji'])
-          && isMember(get(/databases/$(database)/documents/letters/$(id)).data);
-        allow read: if signedIn() && (request.auth.uid == uid
+          && ((who == 'author' && isAuthor(get(/databases/$(database)/documents/letters/$(id)).data))
+              || (who == 'finder' && isFinder(get(/databases/$(database)/documents/letters/$(id)).data)));
+        allow read: if signedIn() && (
+          (who == 'author' && isAuthor(get(/databases/$(database)/documents/letters/$(id)).data))
+          || (who == 'finder' && isFinder(get(/databases/$(database)/documents/letters/$(id)).data))
           || (isMember(get(/databases/$(database)/documents/letters/$(id)).data)
               && get(/databases/$(database)/documents/letters/$(id)).data.keepA == true
               && get(/databases/$(database)/documents/letters/$(id)).data.keepC == true));
@@ -85,7 +133,6 @@ service cloud.firestore {
 
       match /reports/{uid} {
         allow create: if signedIn() && request.auth.uid == uid;
-        allow read, delete: if isAdmin();
       }
     }
 
@@ -100,43 +147,47 @@ service cloud.firestore {
     }
 
     // Friend requests. Doc id is "{requester}_{addressee}". Only the addressee can accept.
+    // "get" works from the id alone, so checking a request that doesn't exist yet is allowed.
     match /friendships/{fid} {
-      allow read: if signedIn() && (resource.data.requester == request.auth.uid || resource.data.addressee == request.auth.uid);
+      allow get: if signedIn() && request.auth.uid in fid.split('_');
+      allow list: if signedIn() && (resource.data.requester == request.auth.uid || resource.data.addressee == request.auth.uid);
       allow create: if signedIn() && request.resource.data.requester == request.auth.uid
         && request.resource.data.addressee != request.auth.uid && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['requester','addressee','status','createdAt'])
         && fid == request.resource.data.requester + '_' + request.resource.data.addressee
-        && !exists(/databases/$(database)/documents/friendships/$(request.resource.data.addressee + '_' + request.auth.uid));
+        && !exists(/databases/$(database)/documents/friendships/$(request.resource.data.addressee + '_' + request.auth.uid))
+        // one request per UTC day: the same batch must stamp today's server time on the requester's user doc
+        && uAfter().lastFriendReqDay == request.time;
       allow update: if signedIn() && resource.data.addressee == request.auth.uid && resource.data.status == 'pending'
         && request.resource.data.status == 'accepted' && changed().hasOnly(['status']);
       allow delete: if signedIn() && (resource.data.requester == request.auth.uid || resource.data.addressee == request.auth.uid);
     }
 
-    // Secure private chats: ONLY accepted friends can create, read, or send messages.
-    // Doc id is always "{minUid}_{maxUid}". Messages are immutable once sent.
-    function chatPairValid(cid, members) {
-      return members is list && members.size() == 2
-        && members[0] is string && members[1] is string
-        && members[0] < members[1]
-        && cid == members[0] + '_' + members[1];
-    }
+    // Private chats: ONLY accepted friends can read, create or send. Doc id is always "{minUid}_{maxUid}".
+    // Reads re-check the friendship every time, so removing a friend cuts off history as well as new messages.
     function areFriends(a, b) {
       return (exists(/databases/$(database)/documents/friendships/$(a + '_' + b))
               && get(/databases/$(database)/documents/friendships/$(a + '_' + b)).data.status == 'accepted')
           || (exists(/databases/$(database)/documents/friendships/$(b + '_' + a))
               && get(/databases/$(database)/documents/friendships/$(b + '_' + a)).data.status == 'accepted');
     }
+    function chatOk(cid) {
+      let p = cid.split('_');
+      return p.size() == 2 && p[0] < p[1] && request.auth.uid in p && areFriends(p[0], p[1]);
+    }
+    function chatPairValid(cid, members) {
+      return members is list && members.size() == 2
+        && members[0] is string && members[1] is string
+        && members[0] < members[1]
+        && cid == members[0] + '_' + members[1];
+    }
     match /chats/{cid} {
-      allow get, list: if signedIn() && request.auth.uid in resource.data.members;
-      allow create: if signedIn()
+      allow get: if signedIn() && chatOk(cid);
+      allow create: if signedIn() && chatOk(cid)
         && chatPairValid(cid, request.resource.data.members)
-        && request.auth.uid in request.resource.data.members
-        && areFriends(request.resource.data.members[0], request.resource.data.members[1])
         && request.resource.data.keys().hasOnly(['members','createdAt','lastMessage','lastAt','lastSender'])
         && request.resource.data.createdAt is number;
-      allow update: if signedIn()
-        && request.auth.uid in resource.data.members
-        && areFriends(resource.data.members[0], resource.data.members[1])
+      allow update: if signedIn() && chatOk(cid)
         && changed().hasOnly(['lastMessage','lastAt','lastSender'])
         && request.resource.data.lastSender == request.auth.uid
         && request.resource.data.lastMessage is string
@@ -145,12 +196,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{mid} {
-        allow get, list: if signedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(cid)).data.members;
-        allow create: if signedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(cid)).data.members
-          && areFriends(get(/databases/$(database)/documents/chats/$(cid)).data.members[0],
-                        get(/databases/$(database)/documents/chats/$(cid)).data.members[1])
+        allow get, list: if signedIn() && chatOk(cid);
+        allow create: if signedIn() && chatOk(cid)
           && request.resource.data.keys().hasOnly(['sender','body','createdAt'])
           && request.resource.data.sender == request.auth.uid
           && request.resource.data.body is string
@@ -160,8 +207,5 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
-
-    // Lets admins count messages across all letters.
-    match /{path=**}/messages/{mid} { allow read: if isAdmin(); }
   }
 }

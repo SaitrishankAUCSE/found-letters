@@ -39,7 +39,7 @@ function Card({ t, reload }) {
       <p className="sub">{t.role === "author" ? "A letter you left" : "A letter you found"}{t.status === "open" ? " · still drifting" : ""}{t.partner ? ` · pen friends with ${t.partner.emoji} ${t.partner.pen}` : ""}</p>
       <div className="quote">{t.body}</div>
       {t.msgs.map((m, i) => (<motion.div key={i} className={"msg" + (m.mine ? " me" : "")} initial={{ opacity: 0, x: m.mine ? 20 : -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>{m.body}</motion.div>))}
-      {t.canReply && (<><textarea maxLength={280} placeholder="Write back..." value={txt} onChange={(e) => setTxt(e.target.value)} /><button className="btn" onClick={() => act("message", { body: txt })}>Send</button> </>)}
+      {t.canReply && (<><textarea maxLength={280} aria-label="Your reply" placeholder="Write back..." value={txt} onChange={(e) => setTxt(e.target.value)} /><button className="btn" onClick={() => act("message", { body: txt })}>Send</button> </>)}
       {t.canKeep && (<motion.button className="btn ghost" whileTap={{ scale: 0.88 }} disabled={t.keepMine} onClick={() => act("keep")}>{t.keepMine ? "Waiting for them to keep you too" : "🤝 Keep each other"}</motion.button>)}
       {t.status === "open" && <button className="btn ghost" onClick={() => act("remove")}>Take it down</button>}
       {t.status === "found" && !t.canReply && t.msgs.length > 0 && <p className="sub">Waiting for their reply.</p>}

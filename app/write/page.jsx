@@ -34,10 +34,10 @@ export default function Write() {
   return (
     <div className="wrap">
       <h2>Write a letter to a stranger</h2>
-      <p className="sub">Something small and true. No names, links or contact details. Up to three letters a day.</p>
+      <p className="sub">Something small and true. No names, links or contact details. <strong>Daily limit: 3 letters per day.</strong></p>
       <div className="split">
         <div className="panel">
-          <textarea maxLength={280} placeholder="Today I saw a dog wearing sunglasses on the metro..." value={body} onChange={(e) => setBody(e.target.value)} />
+          <textarea maxLength={280} aria-label="Your letter" placeholder="Today I saw a dog wearing sunglasses on the metro..." value={body} onChange={(e) => setBody(e.target.value)} />
           <div className="sub" style={{ textAlign: "right" }}>{body.length}/280</div>
           <p className="sub">Pick a mood</p>
           <Chips id="write" value={tag} onChange={setTag} options={Object.entries(TAGS).map(([k, t]) => [k, t[0]])} />
@@ -48,15 +48,15 @@ export default function Write() {
             </div>
             <button type="button" role="switch" aria-checked={useGold} disabled={goldCount < 1} className="toggle" onClick={() => setUseGold((v) => !v)} aria-label="Use a Gold Stamp" style={goldCount < 1 ? { opacity: 0.4, cursor: "not-allowed" } : undefined} />
           </div>
-          <p className="err">{err}</p>
+          <p className="err" role="alert">{err}</p>
           <button className={"btn" + (useGold ? " gold" : "")} onClick={submit} disabled={fly || sending}>{sending ? "Sending…" : useGold ? "✦ Send Gold letter into the sky" : "Send it into the sky"}</button>
         </div>
         <div style={{ padding: "14px 8px" }}>
           <motion.div className={"big" + (useGold ? " paper gold" : "")} animate={fly ? { x: 520, y: -360, rotate: 24, scale: 0.22, opacity: 0 } : { background: useGold ? undefined : TAGS[tag][1], rotate: [-1.5, 1.5, -1.5] }}
             transition={fly ? { duration: 0.75, ease: [0.32, 0, 0.67, 0] } : { background: { duration: 0.4 }, rotate: { repeat: Infinity, duration: 6, ease: "easeInOut" } }}>
             {useGold && (<>
-              <span className="sparks" aria-hidden>{[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
-              <span className="crown">PREMIUM</span>
+              <span className="sparks" aria-hidden>{[0, 1, 2, 3].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
+              <span className="crown">✦ Featured</span>
             </>)}
             <p>{body || <span style={{ opacity: 0.45 }}>Your letter appears here as you write...</span>}</p>
             <div style={{ fontSize: ".75rem", opacity: 0.65, marginTop: 12 }}>{useGold ? "✦ Gold · 3 days featured" : TAGS[tag][0]} · from a stranger</div>

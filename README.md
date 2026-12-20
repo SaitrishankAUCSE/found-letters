@@ -22,7 +22,7 @@ Features: sky board with gold letters, Post Office daily games and Stamps, Profi
 5. Optional starter letters: set `GOOGLE_APPLICATION_CREDENTIALS` (service-account JSON) and `FIREBASE_PROJECT_ID`, then `npm run firebase:setup`.
 6. Put it online: `npm run build:firebase`, then `firebase deploy --only hosting`.
 
-Firebase limits: Stamp counts and daily limits are checked in the browser, so they can be bypassed. The Postgres edition checks them on the server. Firestore rules still contain an unused `admins` check from an earlier version; it has no effect because no admin pages exist.
+Security model (Firebase edition): letters and thread messages carry a private random anonymous id, never the account id. Stamps, Gold Stamps, the daily Stamp games and the 1-friend-request-per-day limit are enforced by `firestore.rules` using server timestamps. Still client-side only: the 3-letters-per-day limit and the 3-messages-per-person thread limit (the Postgres edition enforces everything on the server). See `LAUNCH.md` before going public.
 
 ## Before a public launch
-Have the Privacy and Terms pages reviewed and add a contact email. Move the login rate limiter to a shared store (Postgres edition). Add email delivery (Resend) for verification and password reset.
+Follow `LAUNCH.md`. Set `NEXT_PUBLIC_CONTACT_EMAIL` so Privacy, Terms and How it works show a contact address.
