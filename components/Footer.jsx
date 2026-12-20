@@ -1,12 +1,26 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import useMe from "./useMe";
 const WORD = "found letters".split("");
 const MOODS = ["kind", "funny", "random", "advice", "lonely"];
 export default function Footer() {
-  const path = usePathname();
+  const path = usePathname(), u = useMe();
   // Login and sign-up stay focused: no footer there.
   if (path === "/login" || path === "/signup") return null;
+  const wordmark = (
+    <div className="wordmark" aria-hidden>
+      {WORD.map((c, i) => (<span key={i} className={"bob" + (c === " " ? " sp" : "")} style={{ "--i": i }}>{c === " " ? "\u00a0" : c}</span>))}
+    </div>
+  );
+  // Logged-in users see only the minimal "found letters" wordmark.
+  if (u) {
+    return (
+      <footer className="foot foot-min">
+        <div className="wrap">{wordmark}</div>
+      </footer>
+    );
+  }
   const top = () => window.scrollTo({ top: 0, behavior: "smooth" });
   return (
     <footer className="foot">
@@ -28,9 +42,7 @@ export default function Footer() {
             <div><h4>Legal</h4><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div>
           </div>
         </div>
-        <div className="wordmark" aria-hidden>
-          {WORD.map((c, i) => (<span key={i} className={"bob" + (c === " " ? " sp" : "")} style={{ "--i": i }}>{c === " " ? "\u00a0" : c}</span>))}
-        </div>
+        {wordmark}
         <div className="foot-bottom">
           <span>© {new Date().getFullYear()} Found Letters · made with paper and patience</span>
           <button className="totop" onClick={top}>Back to top ↑</button>

@@ -9,8 +9,16 @@ import useMe from "@/components/useMe";
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 export default function SkyPage() {
   const u = useMe(), router = useRouter();
-  const [tag, setTag] = useState(""), [ls, setLs] = useState([]), [pick, setPick] = useState(null);
+  const [tag, setTag] = useState(""), [ls, setLs] = useState([]), [pick, setPick] = useState(null), [landId, setLandId] = useState("");
   const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("land") || "";
+    if (!id) return;
+    setLandId(id);
+    window.history.replaceState({}, "", "/sky");
+    const t = setTimeout(() => setLandId(""), 3800);
+    return () => clearTimeout(t);
+  }, []);
   const load = useCallback(() => fetch("/api/letters" + (tag ? "?tag=" + tag : "")).then((r) => r.json()).then((d) => setLs(d.letters || [])), [tag]);
   useEffect(() => { load(); }, [load]);
   const choose = (l) => { if (l.mine) return; if (!u) return router.push("/signup"); setPick(l); setText(""); setErr(""); setSent(false); };
@@ -28,7 +36,7 @@ export default function SkyPage() {
       <Chips id="sky" value={tag} onChange={setTag} options={[["", "All"], ...Object.entries(TAGS).map(([k, t]) => [k, t[0]])]}>
         <button className="chip" onClick={surprise}><span>🎲 Surprise me</span></button>
       </Chips>
-      <Sky letters={ls} onPick={choose} />
+      <Sky letters={ls} onPick={choose} landId={landId} />
       <AnimatePresence>
         {pick && (
           <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>

@@ -34,6 +34,6 @@ export async function POST(req) {
   if (err) return NextResponse.json({ error: err }, { status: 400 });
   const [{ n }] = await q("select count(*)::int n from letters where author=$1 and created_at>now()-interval '1 day'", [u.id]);
   if (n >= 3) return NextResponse.json({ error: "That's three letters today. Come back tomorrow." }, { status: 429 });
-  await q("insert into letters(author,body,tag) values($1,$2,$3)", [u.id, b.body.trim(), b.tag]);
-  return NextResponse.json({ ok: 1 });
+  const [{ id }] = await q("insert into letters(author,body,tag) values($1,$2,$3) returning id", [u.id, b.body.trim(), b.tag]);
+  return NextResponse.json({ ok: 1, id });
 }

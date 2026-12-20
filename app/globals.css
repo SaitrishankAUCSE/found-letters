@@ -158,6 +158,10 @@ input:focus,textarea:focus{border-color:var(--acc2);box-shadow:0 0 0 4px rgba(25
 .foot-cols h4{margin:0 0 10px;font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:600}
 .foot-cols a{display:block;text-decoration:none;padding:5px 0;color:var(--ink);transition:color .2s,transform .2s}
 .foot-cols a:hover{color:var(--acc);transform:translateX(4px)}
+.paper.landing{box-shadow:0 0 0 3px var(--acc2),0 18px 46px rgba(255,122,89,.45);animation:landGlow 1.6s ease-out 2}
+@keyframes landGlow{0%,100%{box-shadow:0 0 0 2px var(--acc2),0 10px 26px rgba(255,122,89,.32)}50%{box-shadow:0 0 0 5px rgba(255,122,89,.55),0 18px 48px rgba(255,122,89,.65)}}
+.foot-min{border-top:0;margin-top:26px;background:transparent;padding:0 0 18px}
+.foot-min .wordmark{margin:8px 0 0}
 .wordmark{font:400 min(12.5vw,11rem)/1 Georgia,serif;letter-spacing:-.02em;text-align:center;margin:34px 0 0;color:#f3e8de;user-select:none;white-space:nowrap;overflow:hidden}
 .wordmark .bob{display:inline-block;transition:color .3s;animation:bob 4s ease-in-out infinite;animation-delay:calc(var(--i) * .14s)}
 .wordmark .bob:hover{color:var(--acc)}

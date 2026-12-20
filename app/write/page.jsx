@@ -5,15 +5,25 @@ import { motion } from "framer-motion";
 import { TAGS } from "@/components/Sky";
 import Chips from "@/components/Chips";
 import useMe from "@/components/useMe";
+import { checkText } from "@/lib/rules";
 export default function Write() {
   const u = useMe(), router = useRouter();
-  const [body, setBody] = useState(""), [tag, setTag] = useState("kind"), [err, setErr] = useState(""), [fly, setFly] = useState(false);
+  const [body, setBody] = useState(""), [tag, setTag] = useState("kind"), [err, setErr] = useState(""), [fly, setFly] = useState(false), [sending, setSending] = useState(false);
   useEffect(() => { if (u === null) router.replace("/login"); }, [u, router]);
   async function submit() {
-    const r = await fetch("/api/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, tag }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) return setErr(d.error || "Couldn't send.");
-    setFly(true); setTimeout(() => router.push("/sky"), 1500);
+    if (sending || fly) return;
+    const localErr = checkText(body);
+    if (localErr) { setErr(localErr); return; }
+    setErr(""); setSending(true); setFly(true);
+    try {
+      const r = await fetch("/api/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, tag }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setFly(false); setSending(false); return setErr(d.error || "Couldn't send."); }
+      const target = d.id ? `/sky?land=${encodeURIComponent(d.id)}` : "/sky";
+      setTimeout(() => router.push(target), 650);
+    } catch {
+      setFly(false); setSending(false); setErr("Couldn't send. Please try again.");
+    }
   }
   return (
     <div className="wrap">
@@ -26,11 +36,11 @@ export default function Write() {
           <p className="sub">Pick a mood</p>
           <Chips id="write" value={tag} onChange={setTag} options={Object.entries(TAGS).map(([k, t]) => [k, t[0]])} />
           <p className="err">{err}</p>
-          <button className="btn" onClick={submit} disabled={fly}>Send it into the sky</button>
+          <button className="btn" onClick={submit} disabled={fly || sending}>{sending ? "Sending…" : "Send it into the sky"}</button>
         </div>
         <div style={{ padding: "14px 8px" }}>
-          <motion.div className="big" animate={fly ? { x: 520, y: -340, rotate: 24, scale: 0.25, opacity: 0 } : { background: TAGS[tag][1], rotate: [-1.5, 1.5, -1.5] }}
-            transition={fly ? { duration: 1.3, ease: "easeIn" } : { background: { duration: 0.4 }, rotate: { repeat: Infinity, duration: 6, ease: "easeInOut" } }}>
+          <motion.div className="big" animate={fly ? { x: 520, y: -360, rotate: 24, scale: 0.22, opacity: 0 } : { background: TAGS[tag][1], rotate: [-1.5, 1.5, -1.5] }}
+            transition={fly ? { duration: 0.75, ease: [0.32, 0, 0.67, 0] } : { background: { duration: 0.4 }, rotate: { repeat: Infinity, duration: 6, ease: "easeInOut" } }}>
             {body || <span style={{ opacity: 0.45 }}>Your letter appears here as you write...</span>}
             <div style={{ fontSize: ".75rem", opacity: 0.55, marginTop: 12 }}>{TAGS[tag][0]} · from a stranger</div>
           </motion.div>

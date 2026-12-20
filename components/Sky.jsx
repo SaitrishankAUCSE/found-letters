@@ -14,16 +14,18 @@ const hashId = (id) => {
   return h >>> 0;
 };
 const rng = (id) => { let x = (Math.imul(hashId(id), 2654435761)) >>> 0; return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296); };
-function Letter({ l, i, mx, my, onPick, canDrag }) {
+function Letter({ l, i, mx, my, onPick, canDrag, landing }) {
   const d = 0.3 + l.z * 0.7, gold = !!l.gold;
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
   return (
     <motion.div className={"ltr" + (gold ? " ltr-gold" : "")}
-      style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: gold ? 25 : Math.round(d * 10) }}>
+      style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: landing ? 35 : gold ? 25 : Math.round(d * 10) }}>
       <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={{ scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
-        onTap={() => onPick && onPick(l)} initial={{ opacity: 0, scale: 0.4, y: 40 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
-        <motion.div className={"paper" + (gold ? " gold" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
+        onTap={() => onPick && onPick(l)}
+        initial={landing ? { opacity: 0, x: -240, y: 260, scale: 1.32, rotate: -22 } : { opacity: 0, scale: 0.4, y: 40 }}
+        animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
+        transition={landing ? { type: "spring", stiffness: 78, damping: 12, mass: 0.9 } : { type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
+        <motion.div className={"paper" + (gold ? " gold" : landing ? " landing" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
           animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={{ repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
           {gold && (<>
             <span className="sparks" aria-hidden>{[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
@@ -31,13 +33,14 @@ function Letter({ l, i, mx, my, onPick, canDrag }) {
           </>)}
           <p>{l.body}</p>
           <small>{gold ? `✦ Gold · ${fmtLeft((l.goldUntil || 0) - Date.now())} left` : l.t[0]}{l.mine ? " · yours" : ""}</small>
-          {!gold && l.score >= 3 && <span className="pill">✨ Feels like you</span>}
+          {landing && <span className="pill">Just landed</span>}
+          {!gold && !landing && l.score >= 3 && <span className="pill">✨ Feels like you</span>}
         </motion.div>
       </motion.div>
     </motion.div>
   );
 }
-export default function Sky({ letters, onPick, compact }) {
+export default function Sky({ letters, onPick, compact, landId }) {
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
   const sorted = [...letters].sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0));
@@ -58,7 +61,7 @@ export default function Sky({ letters, onPick, compact }) {
         {lines.map(([a, b], i) => (<motion.line key={a.id + "-" + b.id} x1={px(a)} y1={py(a)} x2={px(b)} y2={py(b)} stroke="#d8bfae" strokeWidth=".3"
           strokeDasharray="1 1" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.5, delay: i * 0.1 }} />))}
       </svg>
-      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact} />))}
+      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact} landing={!!landId && String(l.id) === String(landId)} />))}
       {!items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>The sky is quiet. Be the first to send a letter.</p>}
     </div>
   );
