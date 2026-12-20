@@ -20,7 +20,18 @@ export default function SkyPage() {
     return () => clearTimeout(t);
   }, []);
   const load = useCallback(() => fetch("/api/letters" + (tag ? "?tag=" + tag : "")).then((r) => r.json()).then((d) => setLs(d.letters || [])), [tag]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    if (typeof window !== "undefined" && typeof window.__flSubscribeLetters === "function") {
+      const unsub = window.__flSubscribeLetters(tag, (live) => {
+        setLs((prev) => {
+          const scoreById = new Map(prev.map((x) => [String(x.id), x.score || 0]));
+          return live.map((l) => ({ ...l, score: l.mine ? 0 : (scoreById.get(String(l.id)) || 0) }));
+        });
+      });
+      return () => { if (typeof unsub === "function") unsub(); };
+    }
+  }, [load, tag]);
   const choose = (l) => { if (l.mine) return; if (!u) return router.push("/signup"); setPick(l); setText(""); setErr(""); setSent(false); };
   const surprise = () => { const o = ls.filter((l) => !l.mine); if (o.length) choose(o[Math.floor(Math.random() * o.length)]); };
   async function send() {
