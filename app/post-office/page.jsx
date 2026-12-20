@@ -131,7 +131,7 @@ export default function PostOffice() {
   const place = async (id) => {
     const { ok, data } = await call(`/api/letters/${id}/gold`, {});
     if (!ok) return setNote(data.error || "Couldn't place gold.");
-    setNote("✦ Gold placed. Your letter now rises to the top of the sky."); setBurst((b) => b + 1); load(); loadMine();
+    setNote("✦ Gold placed. Your letter now rises to the top of the sky."); setBurst((b) => b + 1); load(); loadMine(); refreshPoints();
   };
 
   if (u === undefined) return null;

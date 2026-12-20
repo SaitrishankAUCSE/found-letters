@@ -1,24 +1,30 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { TAGS } from "@/components/Sky";
 import Chips from "@/components/Chips";
 import useMe from "@/components/useMe";
+import usePoints, { refreshPoints } from "@/components/usePoints";
 import { checkText } from "@/lib/rules";
 export default function Write() {
-  const u = useMe(), router = useRouter();
-  const [body, setBody] = useState(""), [tag, setTag] = useState("kind"), [err, setErr] = useState(""), [fly, setFly] = useState(false), [sending, setSending] = useState(false);
+  const u = useMe(), pts = usePoints(!!u), router = useRouter();
+  const [body, setBody] = useState(""), [tag, setTag] = useState("kind"), [useGold, setUseGold] = useState(false);
+  const [err, setErr] = useState(""), [fly, setFly] = useState(false), [sending, setSending] = useState(false);
+  const goldCount = pts?.gold || 0;
   useEffect(() => { if (u === null) router.replace("/login"); }, [u, router]);
+  useEffect(() => { if (goldCount < 1 && useGold) setUseGold(false); }, [goldCount, useGold]);
   async function submit() {
     if (sending || fly) return;
     const localErr = checkText(body);
     if (localErr) { setErr(localErr); return; }
     setErr(""); setSending(true); setFly(true);
     try {
-      const r = await fetch("/api/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, tag }) });
+      const r = await fetch("/api/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, tag, gold: useGold && goldCount >= 1 }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setFly(false); setSending(false); return setErr(d.error || "Couldn't send."); }
+      if (useGold) refreshPoints();
       const target = d.id ? `/sky?land=${encodeURIComponent(d.id)}` : "/sky";
       setTimeout(() => router.push(target), 650);
     } catch {
@@ -35,14 +41,25 @@ export default function Write() {
           <div className="sub" style={{ textAlign: "right" }}>{body.length}/280</div>
           <p className="sub">Pick a mood</p>
           <Chips id="write" value={tag} onChange={setTag} options={Object.entries(TAGS).map(([k, t]) => [k, t[0]])} />
+          <div className="set-row" style={{ marginTop: 10, padding: "12px 14px", borderRadius: 14, border: useGold ? "1.5px solid #c68f1e" : "1px solid var(--line)", background: useGold ? "linear-gradient(135deg,#fffef6,#fae8a4)" : "#faf8f5" }}>
+            <div>
+              <strong>✦ Gold Stamp ({goldCount} available)</strong>
+              <div className="sub small">{goldCount > 0 ? "Float above all other letters for 3 days with golden glow & crown." : <span>Trade 100 Stamps for one in the <Link href="/post-office">Post Office →</Link></span>}</div>
+            </div>
+            <button type="button" role="switch" aria-checked={useGold} disabled={goldCount < 1} className="toggle" onClick={() => setUseGold((v) => !v)} aria-label="Use a Gold Stamp" style={goldCount < 1 ? { opacity: 0.4, cursor: "not-allowed" } : undefined} />
+          </div>
           <p className="err">{err}</p>
-          <button className="btn" onClick={submit} disabled={fly || sending}>{sending ? "Sending…" : "Send it into the sky"}</button>
+          <button className={"btn" + (useGold ? " gold" : "")} onClick={submit} disabled={fly || sending}>{sending ? "Sending…" : useGold ? "✦ Send Gold letter into the sky" : "Send it into the sky"}</button>
         </div>
         <div style={{ padding: "14px 8px" }}>
-          <motion.div className="big" animate={fly ? { x: 520, y: -360, rotate: 24, scale: 0.22, opacity: 0 } : { background: TAGS[tag][1], rotate: [-1.5, 1.5, -1.5] }}
+          <motion.div className={"big" + (useGold ? " paper gold" : "")} animate={fly ? { x: 520, y: -360, rotate: 24, scale: 0.22, opacity: 0 } : { background: useGold ? undefined : TAGS[tag][1], rotate: [-1.5, 1.5, -1.5] }}
             transition={fly ? { duration: 0.75, ease: [0.32, 0, 0.67, 0] } : { background: { duration: 0.4 }, rotate: { repeat: Infinity, duration: 6, ease: "easeInOut" } }}>
-            {body || <span style={{ opacity: 0.45 }}>Your letter appears here as you write...</span>}
-            <div style={{ fontSize: ".75rem", opacity: 0.55, marginTop: 12 }}>{TAGS[tag][0]} · from a stranger</div>
+            {useGold && (<>
+              <span className="sparks" aria-hidden>{[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
+              <span className="crown">PREMIUM</span>
+            </>)}
+            <p>{body || <span style={{ opacity: 0.45 }}>Your letter appears here as you write...</span>}</p>
+            <div style={{ fontSize: ".75rem", opacity: 0.65, marginTop: 12 }}>{useGold ? "✦ Gold · 3 days featured" : TAGS[tag][0]} · from a stranger</div>
           </motion.div>
         </div>
       </div>

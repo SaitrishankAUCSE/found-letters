@@ -34,6 +34,12 @@ export async function POST(req) {
   if (err) return NextResponse.json({ error: err }, { status: 400 });
   const [{ n }] = await q("select count(*)::int n from letters where author=$1 and created_at>now()-interval '1 day'", [u.id]);
   if (n >= 3) return NextResponse.json({ error: "That's three letters today. Come back tomorrow." }, { status: 429 });
+  if (b.gold === true) {
+    const [uRow] = await q("update users set gold=gold-1 where id=$1 and gold>=1 returning gold", [u.id]);
+    if (!uRow) return NextResponse.json({ error: "You have no Gold Stamps yet. Buy one in the Post Office." }, { status: 402 });
+    const [{ id }] = await q("insert into letters(author,body,tag,gold,gold_until) values($1,$2,$3,true,now()+interval '3 days') returning id", [u.id, b.body.trim(), b.tag]);
+    return NextResponse.json({ ok: 1, id });
+  }
   const [{ id }] = await q("insert into letters(author,body,tag) values($1,$2,$3) returning id", [u.id, b.body.trim(), b.tag]);
   return NextResponse.json({ ok: 1, id });
 }

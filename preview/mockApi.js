@@ -62,7 +62,11 @@ async function handle(url, b) {
     if (b.__method === "POST") {
       const e = check(b.body) || (TAGS.includes(b.tag) ? "" : "Pick a mood."); if (e) return E(e);
       if (letters.filter((l) => l.author === u.id && now2() - l.at < 864e5).length >= 3) return E("That's three letters today. Come back tomorrow.", 429);
-      const nl = L({ author: u.id, body: b.body.trim(), tag: b.tag, at: now2() }); return J({ ok: 1, id: nl.id });
+      const wantGold = b.gold === true;
+      if (wantGold && (u.gold || 0) < 1) return E("You have no Gold Stamps yet. Buy one in the Post Office.", 402);
+      const nl = L({ author: u.id, body: b.body.trim(), tag: b.tag, at: now2(), ...(wantGold ? { gold: true, goldUntil: Date.now() + 3 * 864e5 } : {}) });
+      if (wantGold) u.gold -= 1;
+      return J({ ok: 1, id: nl.id });
     }
     const tag = new URLSearchParams(qs || "").get("tag"), uid = u?.id || 0, tagN = {}, mine = new Set();
     if (u) letters.filter((l) => l.author === u.id || l.claimer === u.id).forEach((l) => { tagN[l.tag] = (tagN[l.tag] || 0) + 1; words(l.body).forEach((w) => mine.add(w)); });
