@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
 import { refreshMe } from "./useMe";
-const EMOJI = ["🦊", "🐙", "🌵", "🪁", "🍋", "🦉", "🌙", "🐝"];
+import { EMOJI } from "../lib/rules"; // one icon list, shared with the backend validation
 const ART = [
   { t: "I found a single red glove on the bridge. I hope it's a pair.", c: "#dff3e4", x: "7%", y: "9%", r: -6, d: 6 },
   { t: "Your neighbor's cat has simply chosen you.", c: "#fff7c2", x: "50%", y: "5%", r: 5, d: 7 },
@@ -33,16 +33,18 @@ function Field({ id, label, type = "text", value, onChange, autoComplete, maxLen
 export default function AuthForm({ mode }) {
   const su = mode === "signup", router = useRouter();
   const [f, setF] = useState({ email: "", password: "", pen: "", emoji: EMOJI[0] });
-  const [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
+  const [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState(false), [ageOk, setAgeOk] = useState(false);
   const ctl = useAnimation();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const st = strength(f.password);
   async function go(e) {
     e.preventDefault();
     if (busy) return;
+    if (su && !ageOk) { setErr("Please confirm you are 16 or older and agree to the Terms and Privacy Policy."); return; }
     setBusy(true); setErr("");
-    const r = await fetch("/api/auth/" + mode, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
-    const d = await r.json().catch(() => ({}));
+    let r, d;
+    try { r = await fetch("/api/auth/" + mode, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }); d = await r.json().catch(() => ({})); }
+    catch { setErr("Network problem. Check your connection and try again."); setBusy(false); return; }
     if (r.ok) {
       setDone(true); refreshMe();
       setTimeout(() => router.push("/sky"), 1500);
@@ -122,7 +124,10 @@ export default function AuthForm({ mode }) {
             {busy ? <span className="spin" aria-label="Working" /> : su ? "Create my account" : "Log in"}
           </motion.button>
 
-          {su && <p className="sub small auth-legal">By signing up you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy</Link>.</p>}
+          {su && <label className="sub small auth-legal" style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
+            <input type="checkbox" checked={ageOk} onChange={(e) => setAgeOk(e.target.checked)} />
+            <span>I am 16 or older and agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
+          </label>}
           <p className="auth-switch">{su ? <>Already have an account? <Link href="/login">Log in</Link></> : <>New here? <Link href="/signup">Create an account</Link></>}</p>
 
           <AnimatePresence>

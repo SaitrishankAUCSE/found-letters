@@ -10,7 +10,7 @@ const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Typ
 export default function SkyPage() {
   const u = useMe(), router = useRouter();
   const [tag, setTag] = useState(""), [ls, setLs] = useState([]), [pick, setPick] = useState(null), [landId, setLandId] = useState("");
-  const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false), [notice, setNotice] = useState(""), [loaded, setLoaded] = useState(false);
+  const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false), [notice, setNotice] = useState(""), [loaded, setLoaded] = useState(false), [loadErr, setLoadErr] = useState("");
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("land") || "";
     if (!id) return;
@@ -19,11 +19,11 @@ export default function SkyPage() {
     const t = setTimeout(() => setLandId(""), 3800);
     return () => clearTimeout(t);
   }, []);
-  const load = useCallback(() => fetch("/api/letters").then((r) => r.json()).then((d) => { setLs(d.letters || []); setLoaded(true); }).catch(() => setLoaded(true)), []);
+  const load = useCallback(() => fetch("/api/letters").then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Couldn't load letters."); setLs(d.letters || []); setLoadErr(""); }).catch((e) => setLoadErr(e.message)).finally(() => setLoaded(true)), []);
   useEffect(() => {
     load();
     if (typeof window !== "undefined" && typeof window.__flSubscribeLetters === "function") {
-      const unsub = window.__flSubscribeLetters("", (live) => { setLoaded(true);
+      const unsub = window.__flSubscribeLetters("", (live, subErr) => { if (subErr || !live) { setLoaded(true); setLoadErr((p) => p || "Live letters couldn't load (" + (subErr?.code || "unknown") + "). Please refresh."); return; } setLoaded(true); setLoadErr("");
         setLs((prev) => {
           const scoreById = new Map(prev.map((x) => [String(x.id), x.score || 0]));
           return live.map((l) => ({ ...l, score: l.mine ? 0 : (scoreById.get(String(l.id)) || 0) }));
@@ -54,7 +54,7 @@ export default function SkyPage() {
       <Chips id="sky" value={tag} onChange={setTag} options={[["", "All"], ...Object.entries(TAGS).map(([k, t]) => [k, t[0]])]}>
         <button className="chip" onClick={surprise}><span>🎲 Surprise me</span></button>
       </Chips>
-      <Sky letters={shown} onPick={choose} landId={landId} emptyText={!loaded ? "Letters are drifting in…" : tag ? `No ${TAGS[tag][0].toLowerCase()} letters yet — write one.` : undefined} />
+      <Sky letters={shown} onPick={choose} landId={landId} emptyText={!loaded ? "Letters are drifting in…" : loadErr && !ls.length ? loadErr : tag ? `No ${TAGS[tag][0].toLowerCase()} letters yet — write one.` : undefined} />
       <AnimatePresence>
         {pick && (
           <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>

@@ -58,7 +58,7 @@ export default function Settings() {
     const r = await post("/api/auth/forgot", { email: resetEmail });
     if (r.ok) ok("If that email has an account, a reset link is on its way."); else fail(r.data.error || "Something went wrong.");
   };
-  const resend = async () => { await post("/api/auth/resend"); ok("Verification email sent. Check your inbox."); };
+  const resend = async () => { const r = await post("/api/auth/resend"); if (r.ok) ok("Verification email sent. Check your inbox."); else fail(r.data.error || "Couldn't send the verification email."); };
   const exportData = async () => {
     const [a, b] = await Promise.all([fetch("/api/mine").then((r) => r.json()), fetch("/api/post-office").then((r) => r.json())]);
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), pen: u.pen, stamps: b, letters: a.letters || [] }, null, 2)], { type: "application/json" });
@@ -66,7 +66,7 @@ export default function Settings() {
     el.href = url; el.download = "found-letters-export.json"; document.body.appendChild(el); el.click(); el.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000); ok("Your data export has been downloaded.");
   };
-  const logout = async () => { await post("/api/auth/logout"); refreshMe(); router.push("/"); };
+  const logout = async () => { const r = await post("/api/auth/logout"); if (!r.ok) { fail(r.data.error || "Couldn't log out. Please try again."); return; } refreshMe(); router.push("/"); };
   const del = async () => {
     const r = await post("/api/auth/delete");
     if (r.ok) { refreshMe(); router.push("/"); } else fail(r.data.error || "Couldn't delete your account.");

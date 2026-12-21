@@ -14,13 +14,17 @@ Features: sky board with gold letters, Post Office daily games and Stamps, Profi
 4. `npm run dev`, open http://localhost:3000.
 5. Deploy on Vercel: push to GitHub, import the repo, add the same environment variables, deploy.
 
-## Real database: Firebase (free plan)
-1. Firebase console: create a project, add a Web app, enable Authentication > Email/Password, create a Firestore database.
-2. Put the four `NEXT_PUBLIC_FIREBASE_*` values from the web app config into `.env.local`.
-3. `npm install -g firebase-tools`, `firebase login`, `firebase use --add`, then `firebase deploy --only firestore`.
-4. `npm run dev:firebase`, open http://localhost:3000.
-5. Optional starter letters: set `GOOGLE_APPLICATION_CREDENTIALS` (service-account JSON) and `FIREBASE_PROJECT_ID`, then `npm run firebase:setup`.
-6. Put it online: `npm run build:firebase`, then `firebase deploy --only hosting`.
+## Real database: Firebase (production)
+Firebase Auth + Firestore is the single production backend. The browser talks to
+Firebase directly (`lib/firebaseApi.js` answers the UI's `/api/...` calls); the
+Postgres routes under `app/api/` are disabled by `next.config.mjs` in Firebase mode.
+1. Firebase console: create a project, add a Web app, enable Authentication > Sign-in method > Email/Password, create a Firestore database (production mode).
+2. Authentication > Settings > Authorized domains: add your live domain (e.g. `found-letters-sky.vercel.app`) and `localhost` for local dev.
+3. Deploy rules + indexes from this repo: `npx firebase-tools deploy --only firestore --project <your-project-id>` (uses `firestore.rules` + `firestore.indexes.json`).
+4. Vercel env (Production), then redeploy: `NEXT_PUBLIC_BACKEND=firebase`, the four `NEXT_PUBLIC_FIREBASE_*` values from the Web app config, `APP_URL`, and optionally `NEXT_PUBLIC_CONTACT_EMAIL`. See `.env.example`. `DATABASE_URL`/`AUTH_SECRET` are NOT needed.
+5. Local: copy `.env.example` to `.env.local`, fill the Firebase values, `npm run dev:firebase`.
+6. Optional: Authentication > Templates > customize action URL to `https://<your-domain>/verify` so reset/verify emails land on this site (the page routes by `mode`). Without it, Firebase's hosted action page handles them; both work.
+7. Optional starter letters: set `GOOGLE_APPLICATION_CREDENTIALS` (service-account JSON) and `FIREBASE_PROJECT_ID`, then `npm run firebase:setup`.
 
 Security model (Firebase edition): letters and thread messages carry a private random anonymous id, never the account id. Stamps, Gold Stamps, the daily Stamp games and the 1-friend-request-per-day limit are enforced by `firestore.rules` using server timestamps. Still client-side only: the 3-letters-per-day limit and the 3-messages-per-person thread limit (the Postgres edition enforces everything on the server). See `LAUNCH.md` before going public.
 

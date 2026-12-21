@@ -1,5 +1,5 @@
 const isExport = process.env.EXPORT === "1";
-const firebase = process.env.NEXT_PUBLIC_BACKEND === "firebase";
+const firebase = process.env.NEXT_PUBLIC_BACKEND === "firebase" || !!process.env.NEXT_PUBLIC_FIREBASE_API_KEY; // same rule as components/DemoMode.jsx
 export default {
   poweredByHeader: false,
   ...(isExport ? { output: "export" } : {

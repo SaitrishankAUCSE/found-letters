@@ -28,11 +28,14 @@ git add -A; git reset -- preview/dist; git commit -m "Launch hardening: anonymou
 npx vercel --prod --yes
 npx vercel alias set <deploy-url> found-letters-sky.vercel.app
 ```
-Env on Vercel must include `NEXT_PUBLIC_BACKEND=firebase` and the four `NEXT_PUBLIC_FIREBASE_*` values.
+Env on Vercel (Production, then redeploy — `NEXT_PUBLIC_*` is baked in at build): `NEXT_PUBLIC_BACKEND=firebase`, `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `APP_URL=https://found-letters-sky.vercel.app`, optional `NEXT_PUBLIC_CONTACT_EMAIL`. No `DATABASE_URL`/`AUTH_SECRET` (Postgres edition only). If any Firebase value is missing the site now says so by name instead of failing auth generically.
 
 ## 4. Open the site to the public
 - [ ] Vercel → Project → Settings → Deployment Protection → turn **off** for Production.
-- [ ] Firebase Console → Authentication → Settings → Authorized domains: make sure your live domain is listed.
+- [ ] Firebase Console → Authentication → Sign-in method → Email/Password: **enabled**.
+- [ ] Firebase Console → Authentication → Settings → Authorized domains: `found-letters-sky.vercel.app` listed (plus `localhost` for local dev).
+- [ ] Firebase Console → Firestore → Rules + Indexes match this repo (step 1 deploys both; indexes: letters claimer+removed+createdAt, letters author+createdAt).
+- [ ] Optional: Authentication → Templates → customize action URL = `https://found-letters-sky.vercel.app/verify` (handles verify + reset by `mode`).
 - [ ] Check email delivery: sign up with a new address and confirm the verification mail arrives (check spam). Firebase's default sender works but is often filtered; set a custom sender domain in Authentication → Templates when you can.
 
 ## 5. Smoke test with two accounts (10 minutes, in two browsers)

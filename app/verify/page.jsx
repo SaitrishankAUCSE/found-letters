@@ -5,7 +5,11 @@ import { refreshMe } from "@/components/useMe";
 export default function Verify() {
   const [s, setS] = useState("working");
   useEffect(() => {
-    const token = new URLSearchParams(location.search || location.hash.split("?")[1] || "").get("token") || new URLSearchParams(location.search).get("oobCode") || "";
+    const q = new URLSearchParams(location.search || location.hash.split("?")[1] || "");
+    const token = q.get("token") || q.get("oobCode") || "";
+    // Firebase sends every email action to ONE custom URL (console setting). Route by mode:
+    if (q.get("mode") === "resetPassword" && token) { location.replace("/reset?oobCode=" + encodeURIComponent(token)); return; }
+    if (!token) { setS("bad"); return; }
     fetch("/api/auth/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
       .then((r) => { setS(r.ok ? "ok" : "bad"); refreshMe(); }).catch(() => setS("bad"));
   }, []);
