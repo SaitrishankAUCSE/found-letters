@@ -5,7 +5,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { siteUrl } from "@/lib/site";
 const DESC = "Find people by what they write. Leave an anonymous letter, find one that feels like yours, and write back.";
-export const viewport = { width: "device-width", initialScale: 1, themeColor: "#fffdf9" };
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#fffdf9" };
 export const metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Found Letters · find people by what they write", template: "%s · Found Letters" },

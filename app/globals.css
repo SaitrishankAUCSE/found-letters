@@ -654,3 +654,114 @@ textarea{min-height:100px}
   .auth-copy h2{font-size:1.18rem}
 }
 html.large body{font-size:17px}
+
+/* ===== mobile-first: all phones 280-430, fold, landscape, safe areas =====
+   Card width vars are the single source Sky.jsx positions from, so the
+   rightmost card can never clip: left = (100% - var(--ltr-w)) * x. */
+:root{--ltr-w:132px;--ltr-gold-w:156px;--ltr-h:132px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:clip}
+img,svg,video{max-width:100%}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:calc(7px + env(safe-area-inset-top,0px))}
+.ltr{width:var(--ltr-w)}.ltr-gold{width:var(--ltr-gold-w)}
+/* 16px form text everywhere: stops iOS Safari auto-zoom on focus */
+.fld input,.chat-form input,.fr-search,select{font-size:16px}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.eye{min-height:44px;min-width:44px}
+.pro-tab{min-height:44px}
+.foot-cols a{padding:8px 0}
+.toggle{height:44px;background:transparent}
+.toggle::before{content:"";position:absolute;inset:9px 0;border-radius:999px;background:#e4e0da;transition:background .25s}
+.toggle::after{top:12px}
+.toggle[aria-checked="true"]{background:transparent}
+.toggle[aria-checked="true"]::before{background:linear-gradient(135deg,var(--acc2),var(--acc))}
+.overlay{height:100dvh;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sheet{max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));width:min(430px,100%)}
+.auth-wrap{min-height:calc(100dvh - 110px)}
+.chat-list,.chat-pane{max-height:68dvh}
+.sky{height:min(66dvh,520px)}
+.sky.compact.sky-showcase{height:min(62dvh,480px)}
+.pro-id{min-width:0}
+.marq{margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)))}
+
+@media (max-width:900px){
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .dock{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px))}
+  .bar{flex-wrap:nowrap}
+  .menu{flex-wrap:nowrap;min-width:0}
+  .logo{white-space:nowrap}
+  .sky{height:min(58dvh,420px)}
+  .chat-list,.chat-pane{max-height:calc(100dvh - 190px)}
+  .toast,.po-note.toast{bottom:calc(86px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
+}
+/* large phones 431-640 */
+@media (max-width:640px){
+  :root{--ltr-w:112px;--ltr-gold-w:126px;--ltr-h:124px}
+  .sky.compact.sky-showcase{height:min(70dvh,540px)}
+  .sky-showcase .ltr{width:var(--ltr-w)}
+  .sky-showcase .ltr-gold{width:var(--ltr-gold-w)}
+  .wrap{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+  .marq{margin-left:calc(-1 * max(14px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(14px,env(safe-area-inset-right,0px)))}
+}
+/* iPhone 390 / Android 360-430: 3 cards across must fit with gaps */
+@media (max-width:430px){
+  :root{--ltr-w:104px;--ltr-gold-w:116px;--ltr-h:118px}
+  .paper p{-webkit-line-clamp:4}
+  .sky-showcase .paper p{-webkit-line-clamp:4}
+  .stats div{font-size:.76rem}
+  .po-stats{grid-template-columns:1fr 1fr}
+  .grid3{grid-template-columns:1fr}
+  .auth-card{padding:18px 16px}
+  .sheet{padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+  .row .btn{flex:1 1 120px;padding-left:10px;padding-right:10px}
+}
+/* small phones 320-374 + fold cover */
+@media (max-width:374px){
+  :root{--ltr-w:88px;--ltr-gold-w:98px;--ltr-h:108px}
+  body{font-size:14.5px}
+  .logo{font-size:1.05rem;gap:4px}
+  .stamps{font-size:.72rem;padding:4px 8px;gap:5px}
+  .bar{gap:6px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .hero h1,h1{font-size:clamp(1.55rem,8.4vw,1.85rem)}
+  .paper{font-size:.7rem;padding:11px 8px 7px}
+  .sky-showcase .paper{font-size:.68rem}
+  .paper small{font-size:.62rem}
+  .pill{right:4px;font-size:.58rem;padding:2px 7px}
+  .sky{height:min(62dvh,460px)}
+  .sky.compact.sky-showcase{height:min(68dvh,500px)}
+  .stats{gap:6px}.stats b{font-size:1.15rem}.stats div{font-size:.7rem}
+  .po-stats{grid-template-columns:1fr}
+  .prof-stats,.pro-metrics{grid-template-columns:1fr 1fr}
+  .mem{grid-template-columns:repeat(3,1fr);gap:7px}
+  .foot-cols{grid-template-columns:1fr 1fr;gap:10px}
+  .auth-art{min-height:150px;height:150px}
+  .dk{font-size:.58rem}
+  .chip{padding:4px 11px}
+  .friend-row{gap:8px}
+  .chat-list,.chat-pane{min-height:340px}
+}
+/* landscape phones: short height, dock + board must not eat the screen */
+@media (orientation:landscape) and (max-height:500px){
+  .hero{padding:10px 0 8px}
+  .hero h1,h1{font-size:clamp(1.5rem,4.5vw,2rem)}
+  .sky{height:min(84dvh,420px)}
+  .sky.compact{height:min(78dvh,380px)}
+  .sky.compact.sky-showcase{height:min(84dvh,440px)}
+  .auth-art{display:none}
+  .auth-wrap{grid-template-columns:1fr;min-height:0;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .chat-list,.chat-pane{min-height:260px;max-height:calc(100dvh - 170px)}
+  .overlay{align-items:center}
+  .sheet{max-height:calc(100dvh - 20px)}
+  .dock{padding:3px}
+  .dk{min-height:42px}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+}
+/* fold inner / small tablet portrait: roomier board, still dock nav */
+@media (min-width:641px) and (max-width:900px){
+  :root{--ltr-w:124px;--ltr-gold-w:144px;--ltr-h:128px}
+  .sky{height:min(62dvh,520px)}
+  .grid3{grid-template-columns:repeat(2,1fr)}
+}
+.nav-skeleton{width:min(168px,38vw)}
+@media (max-width:374px){.mepill{padding:3px}.logo-env{font-size:.95rem}}

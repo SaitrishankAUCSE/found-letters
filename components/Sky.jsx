@@ -35,7 +35,7 @@ function Letter({ l, i, mx, my, onPick, canDrag, landing, calm, compact }) {
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
   return (
     <motion.div className={"ltr" + (gold ? " ltr-gold" : "")}
-      style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: landing ? 35 : gold ? 25 : Math.round(d * 10) }}>
+      style={{ left: `calc((100% - var(${gold ? "--ltr-gold-w" : "--ltr-w"},132px))*${l.x.toFixed(3)})`, top: `calc((100% - var(--ltr-h,132px))*${l.y.toFixed(3)})`, x: px, y: py, zIndex: landing ? 35 : gold ? 25 : Math.round(d * 10) }}>
       <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={calm ? undefined : { scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
         onTap={() => onPick && onPick(l)}
         role="button" tabIndex={0} aria-label={l.example ? `Example letter, ${l.t[0]}: ${String(l.body).slice(0, 90)}. Join to catch a real letter.` : `${gold ? "Premium letter" : "Letter"}, ${l.t[0]}: ${String(l.body).slice(0, 90)}`}
@@ -79,7 +79,7 @@ function treeLayout(items) {
   rows.forEach((row, ri) => {
     const count = row.length;
     const bandY = totalRows === 1 ? 0.35 : 0.04 + (ri / (totalRows - 1)) * 0.78;
-    const rowWidth = Math.min(0.96, 0.42 + (count / 6) * 0.56);
+    const rowWidth = Math.min(0.98, 0.55 + (count / 6) * 0.45);
     const leftPad = (1 - rowWidth) / 2;
     row.forEach((l, ci) => {
       const r = rng(l.id + 13);
