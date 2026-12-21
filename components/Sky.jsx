@@ -76,7 +76,7 @@ function treeLayout(items) {
   });
   return out;
 }
-export default function Sky({ letters, onPick, compact, landId, max }) {
+export default function Sky({ letters, onPick, compact, landId, max, emptyText }) {
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
   const sorted = [...letters].sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0));
@@ -101,7 +101,7 @@ export default function Sky({ letters, onPick, compact, landId, max }) {
         ))}
       </svg>
       {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact} landing={!!landId && String(l.id) === String(landId)} />))}
-      {!items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>The sky is quiet. Be the first to send a letter.</p>}
+      {!items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
     </div>
   );
 }

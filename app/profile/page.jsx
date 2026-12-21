@@ -85,7 +85,7 @@ export default function Profile() {
                   {l.partner && <span className="pro-partner">{l.partner.emoji} {l.partner.pen}</span>}
                 </div>
               </div>
-              <Link className="btn ghost sm" href={l.status === "open" ? "/sky" : "/mine"}>{l.status === "open" ? "View" : "Open"}</Link>
+              <Link className="btn ghost sm" href={l.status === "open" ? "/sky" : "/mine?thread=" + encodeURIComponent(l.id)}>{l.status === "open" ? "View" : "Open"}</Link>
             </article>
           ))}
         </div>

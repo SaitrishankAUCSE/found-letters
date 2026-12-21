@@ -27,6 +27,7 @@ const markRead = (chatId, at = Date.now()) => {
 export default function ChatPage() {
   const u = useMe();
   const [threads, setThreads] = useState([]);
+  const [letterThreads, setLetterThreads] = useState([]);
   const [readMap, setReadMap] = useState({});
   const [activeId, setActiveId] = useState("");
   const [partner, setPartner] = useState(null);
@@ -48,6 +49,7 @@ export default function ChatPage() {
     if (!u) return;
     setReadMap(getReadMap());
     loadThreads();
+    fetch("/api/mine").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.letters) setLetterThreads(d.letters.filter((l) => l.status !== "open")); }).catch(() => {});
     const w = new URLSearchParams(window.location.search).get("with") || "";
     if (w) setActiveId(w);
   }, [u, loadThreads]);
@@ -171,6 +173,16 @@ export default function ChatPage() {
             <strong>Your friends</strong>
             <Link href="/friends" className="btn sm ghost">+ Add (1/day)</Link>
           </div>
+          {letterThreads.length > 0 && (<>
+            <strong style={{ display: "block", marginTop: 12 }}>Letter threads</strong>
+            {letterThreads.map((t) => (
+              <Link key={t.id} href={"/mine?thread=" + encodeURIComponent(t.id)} className="chat-item" style={{ textDecoration: "none" }}>
+                <span className="fr-av">✉️</span>
+                <span className="chat-item-meta"><b>{t.partner ? t.partner.pen : "Anonymous letter"}</b>
+                <small>{t.msgs?.length ? t.msgs[t.msgs.length - 1].body : t.body}</small></span>
+              </Link>
+            ))}
+          </>)}
           {!threads.length && (
             <p className="sub small" style={{ marginTop: 12 }}>
               No friends yet. Send a friend request (1 per day) on <Link href="/friends"><u>Friends</u></Link>.

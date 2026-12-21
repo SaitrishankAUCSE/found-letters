@@ -50,8 +50,8 @@ function Count({ to }) {
 export default function Home() {
   const u = useMe(), [ls, setLs] = useState([]), router = useRouter();
   useEffect(() => { fetch("/api/letters").then((r) => r.json()).then((d) => setLs(d.letters || [])).catch(() => {}); }, []);
-  const shown = u ? ls : [...ls, ...PREVIEW_LETTERS];
-  const tick = shown.length ? shown.map((l) => l.body) : (u ? [] : FALLBACK);
+  const shown = u === null ? [...ls, ...PREVIEW_LETTERS] : ls;
+  const tick = ls.length ? ls.map((l) => l.body) : [];
   return (
     <div className="wrap">
       <div className="hero">
@@ -65,11 +65,11 @@ export default function Home() {
             initial={{ opacity: 0, y: 30, rotateX: -60 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ delay: 0.1 + i * 0.07, type: "spring", stiffness: 100 }}>{w}</motion.span>))}</h1>
         <motion.p className="sub" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>Leave an anonymous letter. Find one that feels like yours. Write back, and see where it goes.</motion.p>
         <motion.div className="row" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1 }}>
-          <Link className="btn" href="/sky">Explore the sky</Link><Link className="btn ghost" href="/signup">Create an account</Link>
+          <Link className="btn" href="/sky">Explore the sky</Link>{u === null && <Link className="btn ghost" href="/signup">Create an account</Link>}{u && <Link className="btn ghost" href="/write">Write a letter</Link>}
         </motion.div>
       </div>
       <div className="stats">
-        <div><b><Count to={shown.length} /></b>letters drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
+        <div><b><Count to={ls.length} /></b>letters drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
       </div>
       <Sky letters={shown} compact max={28} onPick={() => router.push("/sky")} />
       {tick.length > 0 && <div className="marq"><div>{[...tick, ...tick].map((t, i) => <span key={i}>“{t.length > 60 ? t.slice(0, 60) + "…" : t}”</span>)}</div></div>}
@@ -81,7 +81,7 @@ export default function Home() {
         ))}
       </div>
       <motion.div className="cta" initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
-        <h2>Someone out there is waiting for a letter like yours.</h2><div className="row" style={{ justifyContent: "center" }}><Link className="btn" href="/signup">Send the first one</Link></div>
+        <h2>Someone out there is waiting for a letter like yours.</h2><div className="row" style={{ justifyContent: "center" }}>{u === null && <Link className="btn" href="/signup">Send the first one</Link>}{u && <Link className="btn" href="/write">Write a letter</Link>}</div>
       </motion.div>
     </div>
   );

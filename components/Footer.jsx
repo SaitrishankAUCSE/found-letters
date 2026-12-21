@@ -13,14 +13,6 @@ export default function Footer() {
       {WORD.map((c, i) => (<span key={i} className={"bob" + (c === " " ? " sp" : "")} style={{ "--i": i }}>{c === " " ? "\u00a0" : c}</span>))}
     </div>
   );
-  // Logged-in users see only the minimal "found letters" wordmark.
-  if (u) {
-    return (
-      <footer className="foot foot-min">
-        <div className="wrap">{wordmark}</div>
-      </footer>
-    );
-  }
   const top = () => window.scrollTo({ top: 0, behavior: "smooth" });
   return (
     <footer className="foot">
@@ -38,7 +30,7 @@ export default function Footer() {
           <div className="foot-cols">
             <div><h4>Explore</h4><Link href="/sky">The sky</Link><Link href="/post-office">Post Office</Link><Link href="/write">Write</Link></div>
             <div><h4>Community</h4><Link href="/how">How it works</Link><Link href="/mine">My people</Link><Link href="/profile">Profile</Link></div>
-            <div><h4>Account</h4><Link href="/settings">Settings</Link><Link href="/login">Log in</Link><Link href="/signup">Sign up</Link></div>
+            <div><h4>Account</h4><Link href="/settings">Settings</Link>{u === null && <><Link href="/login">Log in</Link><Link href="/signup">Sign up</Link></>}{u && <Link href="/profile">Profile</Link>}</div>
             <div><h4>Legal</h4><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div>
           </div>
         </div>

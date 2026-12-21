@@ -10,7 +10,7 @@ const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Typ
 export default function SkyPage() {
   const u = useMe(), router = useRouter();
   const [tag, setTag] = useState(""), [ls, setLs] = useState([]), [pick, setPick] = useState(null), [landId, setLandId] = useState("");
-  const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false);
+  const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false), [notice, setNotice] = useState(""), [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("land") || "";
     if (!id) return;
@@ -19,11 +19,11 @@ export default function SkyPage() {
     const t = setTimeout(() => setLandId(""), 3800);
     return () => clearTimeout(t);
   }, []);
-  const load = useCallback(() => fetch("/api/letters" + (tag ? "?tag=" + tag : "")).then((r) => r.json()).then((d) => setLs(d.letters || [])), [tag]);
+  const load = useCallback(() => fetch("/api/letters").then((r) => r.json()).then((d) => { setLs(d.letters || []); setLoaded(true); }).catch(() => setLoaded(true)), []);
   useEffect(() => {
     load();
     if (typeof window !== "undefined" && typeof window.__flSubscribeLetters === "function") {
-      const unsub = window.__flSubscribeLetters(tag, (live) => {
+      const unsub = window.__flSubscribeLetters("", (live) => { setLoaded(true);
         setLs((prev) => {
           const scoreById = new Map(prev.map((x) => [String(x.id), x.score || 0]));
           return live.map((l) => ({ ...l, score: l.mine ? 0 : (scoreById.get(String(l.id)) || 0) }));
@@ -31,29 +31,30 @@ export default function SkyPage() {
       });
       return () => { if (typeof unsub === "function") unsub(); };
     }
-  }, [load, tag]);
+  }, [load]);
   useEffect(() => {
     if (!pick || sent) return;
     const onKey = (e) => { if (e.key === "Escape") setPick(null); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [pick, sent]);
-  const choose = (l) => { if (l.mine) return; if (!u) return router.push("/signup"); setPick(l); setText(""); setErr(""); setSent(false); };
-  const surprise = () => { const o = ls.filter((l) => !l.mine); if (o.length) choose(o[Math.floor(Math.random() * o.length)]); };
+  const choose = (l) => { if (l.mine) { setNotice("That's your letter — it's drifting, waiting for someone to catch it."); return; } setNotice(""); if (!u) return router.push("/signup"); setPick(l); setText(""); setErr(""); setSent(false); };
+  const shown = tag ? ls.filter((l) => l.tag === tag) : ls;
+  const surprise = () => { const o = shown.filter((l) => !l.mine); if (o.length) choose(o[Math.floor(Math.random() * o.length)]); };
   async function send() {
     const r = await post(`/api/letters/${pick.id}/claim`, { body: text }), d = await r.json().catch(() => ({}));
     if (!r.ok) { setErr(d.error || "Couldn't send."); if (r.status === 409) load(); return; }
-    setSent(true); setTimeout(() => router.push("/mine"), 1700);
+    setSent(true); setTimeout(() => router.push("/mine?thread=" + encodeURIComponent(pick.id)), 1700);
   }
-  const report = async () => { await post(`/api/letters/${pick.id}/report`); setPick(null); load(); };
+  const report = async () => { await post(`/api/letters/${pick.id}/report`); setPick(null); setNotice("Thanks — reported. We'll take a look."); load(); };
   return (
     <div className="wrap">
       <h2>The sky</h2>
-      <p className="sub">Move your mouse to look around. Drag letters, tap one to catch it. Orange glow means it feels like yours.</p>
+      <p className="sub">Tap a letter to catch it. Orange glow means it feels like yours.</p>{notice && <p className="sub" role="status">{notice}</p>}
       <Chips id="sky" value={tag} onChange={setTag} options={[["", "All"], ...Object.entries(TAGS).map(([k, t]) => [k, t[0]])]}>
         <button className="chip" onClick={surprise}><span>🎲 Surprise me</span></button>
       </Chips>
-      <Sky letters={ls} onPick={choose} landId={landId} />
+      <Sky letters={shown} onPick={choose} landId={landId} emptyText={!loaded ? "Letters are drifting in…" : tag ? `No ${TAGS[tag][0].toLowerCase()} letters yet — write one.` : undefined} />
       <AnimatePresence>
         {pick && (
           <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>

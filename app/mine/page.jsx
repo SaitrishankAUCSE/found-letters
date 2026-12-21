@@ -25,7 +25,7 @@ function Orbit({ people }) {
     </div>
   );
 }
-function Card({ t, reload }) {
+function Card({ t, reload, focus }) {
   const [txt, setTxt] = useState(""), [err, setErr] = useState(""), [burst, setBurst] = useState(0);
   async function act(a, body) {
     const r = await post(`/api/letters/${t.id}/${a}`, body), d = await r.json().catch(() => ({}));
@@ -34,13 +34,13 @@ function Card({ t, reload }) {
     setTxt(""); setErr(""); reload();
   }
   return (
-    <motion.section layout className="panel" style={{ position: "relative" }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -2 }}>
+    <motion.section id={"thread-" + t.id} layout className="panel" style={{ position: "relative", outline: focus ? "2px solid var(--acc2)" : undefined }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -2 }}>
       {burst > 0 && <Burst key={burst} />}
       <p className="sub">{t.role === "author" ? "A letter you left" : "A letter you found"}{t.status === "open" ? " · still drifting" : ""}{t.partner ? ` · pen friends with ${t.partner.emoji} ${t.partner.pen}` : ""}</p>
       <div className="quote">{t.body}</div>
       {t.msgs.map((m, i) => (<motion.div key={i} className={"msg" + (m.mine ? " me" : "")} initial={{ opacity: 0, x: m.mine ? 20 : -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>{m.body}</motion.div>))}
       {t.canReply && (<><textarea maxLength={280} aria-label="Your reply" placeholder="Write back..." value={txt} onChange={(e) => setTxt(e.target.value)} /><button className="btn" onClick={() => act("message", { body: txt })}>Send</button> </>)}
-      {t.canKeep && (<motion.button className="btn ghost" whileTap={{ scale: 0.88 }} disabled={t.keepMine} onClick={() => act("keep")}>{t.keepMine ? "Waiting for them to keep you too" : "🤝 Keep each other"}</motion.button>)}
+      {t.status === "found" && (<motion.button className="btn ghost" whileTap={{ scale: 0.88 }} disabled={t.keepMine || !t.canKeep} onClick={() => act("keep")}>{t.keepMine ? "Waiting for them to keep you too" : t.canKeep ? "🤝 Keep each other" : "🤝 Keep each other (after you both write back)"}</motion.button>)}
       {t.status === "open" && <button className="btn ghost" onClick={() => act("remove")}>Take it down</button>}
       {t.status === "found" && !t.canReply && t.msgs.length > 0 && <p className="sub">Waiting for their reply.</p>}
       <p className="err">{err}</p>
@@ -49,17 +49,20 @@ function Card({ t, reload }) {
 }
 export default function Mine() {
   const u = useMe(), router = useRouter();
-  const [ls, setLs] = useState(null);
-  const load = useCallback(() => fetch("/api/mine").then((r) => r.json()).then((d) => setLs(d.letters || [])), []);
-  useEffect(() => { if (u === null) router.replace("/login"); else if (u) load(); }, [u, router, load]);
+  const [ls, setLs] = useState(null), [loadErr, setLoadErr] = useState(""), [threadId, setThreadId] = useState("");
+  const load = useCallback(() => fetch("/api/mine").then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "load"); setLoadErr(""); setLs(d.letters || []); }).catch(() => setLoadErr("Couldn't load your threads. Please retry.")), []);
+  useEffect(() => { setThreadId(new URLSearchParams(window.location.search).get("thread") || ""); if (u === null) router.replace("/login"); else if (u) load(); }, [u, router, load]);
+  useEffect(() => { if (threadId && ls) document.getElementById("thread-" + threadId)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [threadId, ls]);
   const people = (ls || []).filter((l) => l.partner).map((l) => ({ id: l.id, ...l.partner }));
   return (
     <div className="wrap" style={{ maxWidth: 720 }}>
       <h2>My people</h2>
       <p className="sub">Everyone you've chosen to keep orbits here. Strangers stay anonymous until you both say yes.</p>
       {people.length > 0 && <Orbit people={people} />}
-      {ls && !ls.length && <p className="sub">Nothing yet. <Link href="/sky"><u>Catch a letter</u></Link> or <Link href="/write"><u>write one</u></Link>.</p>}
-      {(ls || []).map((t) => <Card key={t.id} t={t} reload={load} />)}
+      {loadErr && <p className="err" role="alert">{loadErr} <button className="btn ghost sm" onClick={load}>Retry</button></p>}
+      {ls === null && !loadErr && <p className="sub">Loading your threads…</p>}
+      {ls && !ls.length && !loadErr && <p className="sub">Nothing yet. <Link href="/sky"><u>Catch a letter</u></Link> or <Link href="/write"><u>write one</u></Link>.</p>}
+      {[...(ls || [])].sort((a, b) => (String(b.id) === threadId) - (String(a.id) === threadId)).map((t) => <Card key={t.id} t={t} reload={load} focus={String(t.id) === threadId} />)}
     </div>
   );
 }
