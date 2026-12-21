@@ -43,7 +43,7 @@ export default function Home() {
         <h1>Find people by what they <span className="hl">write,</span> not how they look.</h1>
         <p className="sub">Leave an anonymous letter. Find one that feels like yours. Write back, and see where it goes.</p>
         <div className="row">
-          <Link className="btn" href="/sky">Explore the sky</Link>{u ? <Link className="btn ghost" href="/write">Write a letter</Link> : <Link className="btn ghost" href="/signup">Create an account</Link>}
+          <Link className="btn" href="/sky">Explore the sky</Link>{u ? <Link className="btn ghost" href="/write">Write a letter</Link> : u === null ? <Link className="btn ghost" href="/signup">Create an account</Link> : <span className="btn ghost auth-placeholder" aria-hidden="true">Create an account</span>}
         </div>
       </div>
       <div className="stats">
@@ -61,7 +61,7 @@ export default function Home() {
         ))}
       </div>
       <div className="cta">
-        <h2>Someone out there is waiting for a letter like yours.</h2><div className="row" style={{ justifyContent: "center" }}>{!u && <Link className="btn" href="/signup">Send the first one</Link>}{u && <Link className="btn" href="/write">Write a letter</Link>}</div>
+        <h2>Someone out there is waiting for a letter like yours.</h2><div className="row" style={{ justifyContent: "center" }}>{u === null && <Link className="btn" href="/signup">Send the first one</Link>}{u && <Link className="btn" href="/write">Write a letter</Link>}{u === undefined && <span className="btn auth-placeholder" aria-hidden="true">Send the first one</span>}</div>
       </div>
     </div>
   );

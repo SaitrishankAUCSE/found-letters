@@ -30,15 +30,16 @@ export default function Nav() {
                 <span>✦ <b>{pts ? pts.gold : "·"}</b></span>
               </Link>
             )}
-            {!u && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}
-            {!u && <Link className="btn sm" href="/signup">Sign up</Link>}
+            {u === undefined && <span className="nav-skeleton skeleton" aria-hidden="true" />}
+            {u === null && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}
+            {u === null && <Link className="btn sm" href="/signup">Sign up</Link>}
             {u && <Link className="mepill" href="/profile"><span className="av">{u.emoji}</span><span className="mepill-n">{u.pen}</span></Link>}
           </nav>
         </div>
       </header>
       {(
         <nav className="dock" aria-label="Quick links">
-          {(u ? DOCK : GUEST_DOCK).map(([href, label, icon]) => (
+          {(u ? DOCK : u === null ? GUEST_DOCK : [["/sky", "Sky", "✉"]]).map(([href, label, icon]) => (
             <Link key={href} href={href} className={"dk" + (on(href) ? " on" : "")}>
               {on(href) && <span className="dkbg" />}
               <span className="dk-i">{icon}</span><span className="dk-l">{label}</span>

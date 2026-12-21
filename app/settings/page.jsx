@@ -78,7 +78,7 @@ export default function Settings() {
     } finally { setDeleting(false); }
   };
 
-  if (u === undefined || u === null) return null;
+  if (u === undefined || u === null) return (<div className="wrap" aria-busy="true" aria-label="Loading settings"><div className="panel skeleton skeleton-block" /></div>);
 
   return (
     <div className="wrap pro-wrap pro-narrow">

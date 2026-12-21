@@ -16,15 +16,15 @@ function Person({ p, children }) {
 }
 export default function Friends() {
   const u = useMe();
-  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [], canRequestToday: true }), [note, setNote] = useState(""), [searching, setSearching] = useState(false), [searched, setSearched] = useState("");
+  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [], canRequestToday: true }), [note, setNote] = useState(""), [searching, setSearching] = useState(false), [searched, setSearched] = useState(""), [loaded, setLoaded] = useState(false), [searchErr, setSearchErr] = useState(false);
   const seq = useRef(0);
   const load = useCallback((term = "") => {
     const my = ++seq.current;
     if (term) setSearching(true);
     return fetch("/api/friends" + (term ? `?q=${encodeURIComponent(term)}` : ""))
-      .then(async (r) => { const d = await r.json().catch(() => ({})); if (my !== seq.current) return; if (!r.ok) { setNote(d.error || "Search couldn't load. Please try again."); return; } setData(d); setSearched(term); })
-      .catch(() => { if (my === seq.current) setNote("Search couldn't load. Check your connection and try again."); })
-      .finally(() => { if (my === seq.current) setSearching(false); });
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (my !== seq.current) return; if (!r.ok) { setSearchErr(true); setSearched(term); setNote(d.error || "Search couldn't load. Please try again."); return; } setSearchErr(false); setData(d); setSearched(term); })
+      .catch(() => { if (my === seq.current) { setSearchErr(true); setSearched(term); setNote("Search couldn't load. Check your connection and try again."); } })
+      .finally(() => { if (my === seq.current) { setSearching(false); setLoaded(true); } });
   }, []);
   useEffect(() => { if (u) load(); }, [u, load]);
   useEffect(() => { if (!u) return; const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t); }, [q, u, load]);
@@ -34,7 +34,8 @@ export default function Friends() {
     setNote(r.ok ? msg : r.data.error || "Something went wrong.");
     load(q.trim());
   };
-  if (u === undefined) return null;
+  if (u === undefined) return (<div className="wrap" aria-busy="true" aria-label="Loading friends"><div className="panel skeleton skeleton-block" /></div>);
+  const term = q.trim(), pending = term.length >= 2 && (searching || searched !== term);
   if (u === null) return (<div className="wrap"><div className="panel" style={{ maxWidth: 440, margin: "40px auto" }}><h2>Log in to find friends</h2><Link className="btn" href="/login">Log in</Link></div></div>);
   return (
     <div className="wrap">
@@ -54,10 +55,10 @@ export default function Friends() {
       {q.trim().length >= 2 && (
         <section className="panel">
           <h2>Results</h2>
-          {searching && <p className="sub" aria-live="polite">Searching…</p>}
-          {!searching && searched === q.trim() && !data.results.length && <p className="sub">No one found with that pen name. Check the exact spelling — capitals don&apos;t matter, and you can search the first few letters.</p>}
-          {!searching && data.results.some((p) => p.rel === "self") && <p className="sub">That&apos;s you — search someone else&apos;s pen name to add them.</p>}
-          {data.results.map((p) => (
+          {pending && <p className="sub" aria-live="polite">Searching…</p>}
+          {!pending && !searchErr && searched === term && !data.results.length && <p className="sub">No one found with that pen name. Check the exact spelling — capitals don&apos;t matter, and you can search the first few letters.</p>}
+          {!pending && searched === term && data.results.some((p) => p.rel === "self") && <p className="sub">That&apos;s you — search someone else&apos;s pen name to add them.</p>}
+          {!pending && searched === term && data.results.map((p) => (
             <Person key={p.id} p={p}>
               {p.rel === "none" && (
                 <button className="btn sm" onClick={() => go("request", p.id, "Request sent.")}>
@@ -75,7 +76,7 @@ export default function Friends() {
 
       <section className="panel">
         <h2>Requests {data.incoming.length ? <span className="count-badge">{data.incoming.length}</span> : null}</h2>
-        {!data.incoming.length && <p className="sub">No new requests.</p>}
+        {!loaded ? <p className="sub" aria-live="polite">Loading…</p> : !data.incoming.length && <p className="sub">No new requests.</p>}
         {data.incoming.map((p) => (
           <Person key={p.id} p={p}>
             <button className="btn sm" onClick={() => go("accept", p.id, "You're now friends.")}>Accept</button>
@@ -87,7 +88,7 @@ export default function Friends() {
 
       <section className="panel">
         <h2>Your friends</h2>
-        {!data.friends.length && <p className="sub">No friends yet. Search above, or <Link href="/sky"><u>catch a letter</u></Link> and keep someone you like.</p>}
+        {!loaded ? <p className="sub" aria-live="polite">Loading…</p> : !data.friends.length && <p className="sub">No friends yet. Search above, or <Link href="/sky"><u>catch a letter</u></Link> and keep someone you like.</p>}
         {data.friends.map((p) => (
           <Person key={p.id} p={p}>
             <Link className="btn sm" href={`/chat?with=${encodeURIComponent(p.id)}`}>Chat</Link>

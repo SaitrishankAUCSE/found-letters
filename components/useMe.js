@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 let cached = undefined, inflight = null, fetched = false;
 const subs = new Set();
 const notify = (v) => { cached = v; subs.forEach((fn) => fn(v)); };
-try { const c = JSON.parse(localStorage.getItem("fl-me") || "null"); if (c && c.pen) cached = c; } catch {}
+const readCache = () => { try { const c = JSON.parse(localStorage.getItem("fl-me") || "null"); if (c && c.pen) cached = c; } catch {} };
 const fetchMe = (force) => {
   if (!force && inflight) return inflight;
   inflight = fetch("/api/me")
@@ -20,7 +20,8 @@ export const refreshMe = () => {
 };
 // undefined = loading, null = logged out
 export default function useMe() {
-  const [u, setU] = useState(cached);
+  const [u, setU] = useState(undefined); // SSR + first paint: neutral, never guest-flash
+  useLayoutEffect(() => { if (cached === undefined) readCache(); if (cached !== undefined) setU(cached); }, []);
   useEffect(() => {
     subs.add(setU);
     if (cached !== undefined) setU(cached);

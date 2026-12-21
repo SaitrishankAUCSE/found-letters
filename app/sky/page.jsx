@@ -11,7 +11,9 @@ export default function SkyPage() {
   const u = useMe(), router = useRouter();
   const [tag, setTag] = useState(""), [ls, setLs] = useState([]), [pick, setPick] = useState(null), [landId, setLandId] = useState("");
   const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false), [notice, setNotice] = useState(""), [loaded, setLoaded] = useState(false), [loadErr, setLoadErr] = useState("");
-  const [reporting, setReporting] = useState(false), [reason, setReason] = useState(""), [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false), [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [skel, setSkel] = useState(3);
+  useEffect(() => { const n = parseInt(localStorage.getItem("fl-sky-count") || "", 10); if (n > 0) setSkel(Math.min(8, n)); }, []);
+  useEffect(() => { if (loaded) try { localStorage.setItem("fl-sky-count", String(Math.max(1, Math.min(8, ls.length || 3)))); } catch {} }, [loaded, ls.length]);
   const replyRef = useRef(null), reasonsRef = useRef(null);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("land") || "";
@@ -70,7 +72,7 @@ export default function SkyPage() {
       <Chips id="sky" value={tag} onChange={setTag} options={[["", "All"], ...Object.entries(TAGS).map(([k, t]) => [k, t[0]])]}>
         <button className="chip" onClick={surprise}><span>🎲 Surprise me</span></button>
       </Chips>
-      <Sky letters={shown} loading={!loaded} onPick={choose} landId={landId} emptyText={!loaded ? "Letters are drifting in…" : loadErr && !ls.length ? loadErr : tag ? `No ${TAGS[tag][0].toLowerCase()} letters yet — write one.` : undefined} />
+      <Sky letters={shown} loading={!loaded} skeletonCount={skel} onPick={choose} landId={landId} emptyText={!loaded ? "Letters are drifting in…" : loadErr && !ls.length ? loadErr : tag ? `No ${TAGS[tag][0].toLowerCase()} letters yet — write one.` : undefined} />
       <AnimatePresence>
         {pick && (
           <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>
@@ -93,7 +95,7 @@ export default function SkyPage() {
                     <p className="err" role="alert">{err}</p>
                     <div className="row"><button className="btn ghost" disabled={busy} onClick={() => { setReporting(false); setReason(""); setErr(""); }}>Cancel — undo</button><button className="btn" disabled={busy} onClick={report}>{busy ? "Reporting…" : "Report letter"}</button></div>
                   </>) : (<>
-                    <h2>Someone left this for you</h2><div className="quote">{pick.body}</div>
+                    <h2>Someone left this for you</h2><div className="quote">{pick.body}</div>{u && !u.verified && <p className="warn" role="status">Your email isn&apos;t verified yet — if sending asks you to verify, use the link in your inbox, or resend it from Settings.</p>}
                     <textarea ref={replyRef} autoFocus maxLength={280} aria-label="Your reply" placeholder="Write back..." value={text} onChange={(e) => { setText(e.target.value); if (err) setErr(""); }} />
                     <p className="err" role="alert">{err}</p>
                     <div className="row"><button className="btn ghost" disabled={busy} onClick={() => { setReporting(true); setErr(""); }}>Report</button><button className="btn ghost" disabled={busy} onClick={() => setPick(null)}>Put it back</button><button className="btn" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send reply"}</button></div>

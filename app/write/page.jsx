@@ -36,6 +36,7 @@ export default function Write() {
     <div className="wrap">
       <h2>Write a letter to a stranger</h2>
       <p className="sub">Something small and true. No names, links or contact details. <strong>Daily limit: 3 letters per day.</strong></p>
+      {u && !u.verified && <p className="warn" role="status">Your email isn&apos;t verified yet. Posting may ask you to verify first — check your inbox for the link. <button type="button" className="btn sm ghost" onClick={async () => { const r = await fetch("/api/auth/resend", { method: "POST" }); setErr(r.ok ? "Verification email sent — check your inbox, then send your letter." : "Couldn't resend just now. Try again in a minute."); }}>Resend verification email</button></p>}
       <div className="split">
         <div className="panel">
           <textarea ref={bodyRef} maxLength={280} aria-label="Your letter" placeholder="Today I saw a dog wearing sunglasses on the metro..." value={body} onChange={(e) => { setBody(e.target.value); if (err) setErr(""); }} />

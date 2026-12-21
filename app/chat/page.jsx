@@ -146,7 +146,7 @@ export default function ChatPage() {
     }
   };
 
-  if (u === undefined) return null;
+  if (u === undefined) return (<div className="wrap" aria-busy="true" aria-label="Loading chat"><div className="panel skeleton skeleton-block" /></div>);
   if (u === null) {
     return (
       <div className="wrap">

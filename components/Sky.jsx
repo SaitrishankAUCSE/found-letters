@@ -93,7 +93,7 @@ function treeLayout(items) {
   });
   return out;
 }
-export default function Sky({ letters, onPick, compact, showcase, landId, max, emptyText, loading }) {
+export default function Sky({ letters, onPick, compact, showcase, landId, max, emptyText, loading, skeletonCount = 3 }) {
   const calm = useCalm();
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
@@ -124,7 +124,7 @@ export default function Sky({ letters, onPick, compact, showcase, landId, max, e
         ))}
       </svg>
       {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact && !l.example} calm={calm} compact={compact} landing={!!landId && String(l.id) === String(landId)} />))}
-      {loading && !items.length ? <div className="sky-skeleton" aria-busy="true" aria-label="Loading letters">{[0,1,2,3,4,5].map((i) => <span key={i} className="skeleton-card skeleton" />)}</div> : !items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
+      {loading && !items.length ? <div className="sky-skeleton" aria-busy="true" aria-label="Loading letters">{Array.from({ length: Math.max(1, Math.min(8, skeletonCount || 3)) }).map((_, i) => <span key={i} className="skeleton-card skeleton" />)}</div> : !items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
     </div>
   );
 }
