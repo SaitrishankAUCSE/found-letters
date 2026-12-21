@@ -132,7 +132,9 @@ service cloud.firestore {
       }
 
       match /reports/{uid} {
-        allow create: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['at', 'reason'])
+          && request.resource.data.reason in ['spam', 'unkind', 'personal', 'other'];
       }
     }
 

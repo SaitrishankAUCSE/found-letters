@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useMe, { refreshMe } from "@/components/useMe";
@@ -41,7 +41,8 @@ export default function Settings() {
   const u = useMe(), router = useRouter();
   const [prefs, setP] = useState({ calm: false, large: false, compact: false });
   const [msg, setMsg] = useState(""), [err, setErr] = useState("");
-  const [resetEmail, setResetEmail] = useState(""), [confirm, setConfirm] = useState("");
+  const [resetEmail, setResetEmail] = useState(""), [confirm, setConfirm] = useState(""), [deleting, setDeleting] = useState(false);
+  const confirmRef = useRef(null);
 
   useEffect(() => { setP(getPrefs()); }, []);
   useEffect(() => { if (u === null) router.replace("/login"); }, [u, router]);
@@ -68,8 +69,13 @@ export default function Settings() {
   };
   const logout = async () => { const r = await post("/api/auth/logout"); if (!r.ok) { fail(r.data.error || "Couldn't log out. Please try again."); return; } refreshMe(); router.push("/"); };
   const del = async () => {
-    const r = await post("/api/auth/delete");
-    if (r.ok) { refreshMe(); router.push("/"); } else fail(r.data.error || "Couldn't delete your account.");
+    if (deleting) return;
+    if (confirm !== "DELETE") { fail("Type DELETE in uppercase in the box, then tap Delete account."); confirmRef.current?.focus(); return; }
+    setDeleting(true);
+    try {
+      const r = await post("/api/auth/delete");
+      if (r.ok) { refreshMe(); router.push("/"); } else fail(r.data.error || "Couldn't delete your account.");
+    } finally { setDeleting(false); }
   };
 
   if (u === undefined || u === null) return null;
@@ -123,10 +129,10 @@ export default function Settings() {
       </Section>
 
       <Section title="Delete account" description="Removes your profile, pen name, friendships, and unclaimed letters. Sent thread messages stay visible to recipients. This action cannot be undone." danger>
-        <Row label="Confirm deletion" hint="Type DELETE in uppercase to enable removal.">
+        <Row label="Confirm deletion" hint="Type DELETE in uppercase to confirm removal.">
           <div className="inline">
-            <input aria-label="Type DELETE to confirm account deletion" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" />
-            <button className="btn danger sm" disabled={confirm !== "DELETE"} onClick={del}>Delete account</button>
+            <input ref={confirmRef} aria-label="Type DELETE to confirm account deletion" value={confirm} onChange={(e) => { setConfirm(e.target.value); if (err) setErr(""); }} placeholder="DELETE" />
+            <button className="btn danger sm" disabled={deleting} onClick={del}>{deleting ? "Deleting…" : "Delete account"}</button>
           </div>
         </Row>
       </Section>

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -26,12 +26,20 @@ function Orbit({ people }) {
   );
 }
 function Card({ t, reload, focus }) {
-  const [txt, setTxt] = useState(""), [err, setErr] = useState(""), [burst, setBurst] = useState(0);
+  const [txt, setTxt] = useState(""), [err, setErr] = useState(""), [burst, setBurst] = useState(0), [busy, setBusy] = useState(false);
+  const replyRef = useRef(null);
   async function act(a, body) {
-    const r = await post(`/api/letters/${t.id}/${a}`, body), d = await r.json().catch(() => ({}));
-    if (!r.ok) return setErr(d.error || "Couldn't do that.");
-    if (a === "keep") setBurst((b) => b + 1);
-    setTxt(""); setErr(""); reload();
+    if (busy) return;
+    if (a === "message" && txt.trim().length < 5) { setErr("Write at least 5 characters before sending."); replyRef.current?.focus(); return; }
+    if (a === "keep" && t.keepMine) { setErr("You've already chosen to keep each other — waiting for them to keep you too."); return; }
+    if (a === "keep" && !t.canKeep) { setErr("Keep unlocks after you both write back — send a reply and wait for theirs."); replyRef.current?.focus(); return; }
+    setBusy(true);
+    try {
+      const r = await post(`/api/letters/${t.id}/${a}`, body), d = await r.json().catch(() => ({}));
+      if (!r.ok) return setErr(d.error || "Couldn't do that.");
+      if (a === "keep") setBurst((b) => b + 1);
+      setTxt(""); setErr(""); reload();
+    } catch { setErr("Couldn't do that. Please try again."); } finally { setBusy(false); }
   }
   return (
     <motion.section id={"thread-" + t.id} layout className="panel" style={{ position: "relative", outline: focus ? "2px solid var(--acc2)" : undefined }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -2 }}>
@@ -39,11 +47,11 @@ function Card({ t, reload, focus }) {
       <p className="sub">{t.role === "author" ? "A letter you left" : "A letter you found"}{t.status === "open" ? " · still drifting" : ""}{t.partner ? ` · pen friends with ${t.partner.emoji} ${t.partner.pen}` : ""}</p>
       <div className="quote">{t.body}</div>
       {t.msgs.map((m, i) => (<motion.div key={i} className={"msg" + (m.mine ? " me" : "")} initial={{ opacity: 0, x: m.mine ? 20 : -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>{m.body}</motion.div>))}
-      {t.canReply && (<><textarea maxLength={280} aria-label="Your reply" placeholder="Write back..." value={txt} onChange={(e) => setTxt(e.target.value)} /><button className="btn" onClick={() => act("message", { body: txt })}>Send</button> </>)}
-      {t.status === "found" && (<motion.button className="btn ghost" whileTap={{ scale: 0.88 }} disabled={t.keepMine || !t.canKeep} onClick={() => act("keep")}>{t.keepMine ? "Waiting for them to keep you too" : t.canKeep ? "🤝 Keep each other" : "🤝 Keep each other (after you both write back)"}</motion.button>)}
-      {t.status === "open" && <button className="btn ghost" onClick={() => act("remove")}>Take it down</button>}
+      {t.canReply && (<><textarea ref={replyRef} maxLength={280} aria-label="Your reply" placeholder="Write back..." value={txt} onChange={(e) => { setTxt(e.target.value); if (err) setErr(""); }} /><button className="btn" disabled={busy} onClick={() => act("message", { body: txt })}>{busy ? "Sending…" : "Send"}</button> </>)}
+      {t.status === "found" && (<motion.button className="btn ghost" whileTap={{ scale: 0.88 }} disabled={busy} onClick={() => act("keep")}>{t.keepMine ? "Waiting for them to keep you too" : t.canKeep ? "🤝 Keep each other" : "🤝 Keep each other (after you both write back)"}</motion.button>)}
+      {t.status === "open" && <button className="btn ghost" disabled={busy} onClick={() => act("remove")}>Take it down</button>}
       {t.status === "found" && !t.canReply && t.msgs.length > 0 && <p className="sub">Waiting for their reply.</p>}
-      <p className="err">{err}</p>
+      <p className="err" role="alert">{err}</p>
     </motion.section>
   );
 }

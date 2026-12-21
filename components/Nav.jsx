@@ -19,7 +19,7 @@ export default function Nav() {
             <span>Found <b>letters</b></span>
           </Link>
           <nav className="menu" aria-label="Main">
-            {(u ? WEB : [["/sky", "The sky"]]).map(([href, label]) => (
+            {(u === undefined ? [] : u ? WEB : [["/sky", "The sky"]]).map(([href, label]) => (
               <Link key={href} href={href} className={"mi" + (on(href) ? " on" : "")}>
                 {on(href) && <motion.span layoutId="navpill" className="pillbg" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span className="mi-l">{label}</span>
@@ -31,15 +31,15 @@ export default function Nav() {
                 <span>✦ <b>{pts ? pts.gold : "·"}</b></span>
               </Link>
             )}
-            {u === null && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}
+            {u === undefined && <span className="nav-skeleton skeleton" aria-hidden="true" />}{u === null && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}
             {u === null && <Link className="btn sm" href="/signup">Sign up</Link>}
             {u && <Link className="mepill" href="/profile"><span className="av">{u.emoji}</span><span className="mepill-n">{u.pen}</span></Link>}
           </nav>
         </div>
       </header>
-      {u !== undefined && (
+      {(
         <nav className="dock" aria-label="Quick links">
-          {(u ? DOCK : GUEST_DOCK).map(([href, label, icon]) => (
+          {u === undefined ? [0,1,2,3].map((i) => <span key={i} className="dk dock-skeleton skeleton" aria-hidden="true" />) : (u ? DOCK : GUEST_DOCK).map(([href, label, icon]) => (
             <Link key={href} href={href} className={"dk" + (on(href) ? " on" : "")}>
               {on(href) && <motion.span layoutId="dock" className="dkbg" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
               <span className="dk-i">{icon}</span><span className="dk-l">{label}</span>

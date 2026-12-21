@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
-import { refreshMe } from "./useMe";
+import useMe, { refreshMe } from "./useMe";
 import { EMOJI } from "../lib/rules"; // one icon list, shared with the backend validation
 const ART = [
   { t: "I found a single red glove on the bridge. I hope it's a pair.", c: "#dff3e4", x: "7%", y: "9%", r: -6, d: 6 },
@@ -31,37 +31,44 @@ function Field({ id, label, type = "text", value, onChange, autoComplete, maxLen
   );
 }
 export default function AuthForm({ mode }) {
-  const su = mode === "signup", router = useRouter();
+  const su = mode === "signup", router = useRouter(), u = useMe();
   const [f, setF] = useState({ email: "", password: "", pen: "", emoji: EMOJI[0] });
   const [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState(false), [ageOk, setAgeOk] = useState(false);
   const ctl = useAnimation();
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  useEffect(() => { if (u) router.replace("/sky"); }, [u, router]);
+  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); if (err) setErr(""); };
   const st = strength(f.password);
   async function go(e) {
     e.preventDefault();
     if (busy) return;
-    if (su && !ageOk) { setErr("Please confirm you are 16 or older and agree to the Terms and Privacy Policy."); return; }
+    const bad = su && f.pen.trim().length < 3 ? ["pen", "Choose a pen name with at least 3 characters."]
+      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? ["email", "Enter a valid email address."]
+      : su && f.password.length < 8 ? ["password", "Password needs at least 8 characters."]
+      : !f.password ? ["password", "Enter your password."]
+      : su && !ageOk ? [null, "Please confirm you are 16 or older and agree to the Terms and Privacy Policy."] : null;
+    if (bad) { setErr(bad[1]); if (bad[0]) document.getElementById(bad[0])?.focus(); return; }
     setBusy(true); setErr("");
     let r, d;
     try { r = await fetch("/api/auth/" + mode, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }); d = await r.json().catch(() => ({})); }
     catch { setErr("Network problem. Check your connection and try again."); setBusy(false); return; }
     if (r.ok) {
       setDone(true); refreshMe();
-      setTimeout(() => router.push("/sky"), 1500);
+      setTimeout(() => router.push("/sky"), 650);
     } else {
       setErr(d.error || "Something went wrong.");
       setBusy(false);
       ctl.start({ x: [0, -10, 10, -8, 8, -4, 4, 0], transition: { duration: 0.45 } });
     }
   }
+  if (u === undefined || u) return <div className="auth-wrap" aria-busy="true" aria-label={u ? "Taking you to the sky" : "Loading"}><div className="auth-skeleton skeleton" /></div>;
   return (
     <div className="auth-wrap">
-      <motion.aside className="auth-art" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>
+      <motion.aside className="auth-art" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.28 }}>
         <div className="auth-glow" />
         {ART.map((a, i) => (
           <motion.div key={i} className="auth-paper" style={{ background: a.c, left: a.x, top: a.y }}
             initial={{ opacity: 0, y: 40, rotate: 0 }} animate={{ opacity: 1, y: [0, -12, 0], rotate: [a.r, -a.r, a.r] }}
-            transition={{ opacity: { delay: 0.2 + i * 0.15 }, y: { repeat: Infinity, duration: a.d, ease: "easeInOut" }, rotate: { repeat: Infinity, duration: a.d * 1.2, ease: "easeInOut" } }}>
+            transition={{ opacity: { delay: i * 0.04, duration: 0.24 }, y: { repeat: Infinity, duration: a.d, ease: "easeInOut" }, rotate: { repeat: Infinity, duration: a.d * 1.2, ease: "easeInOut" } }}>
             {a.t}
           </motion.div>
         ))}
@@ -72,7 +79,7 @@ export default function AuthForm({ mode }) {
         </div>
       </motion.aside>
 
-      <motion.div className="auth-card-wrap" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+      <motion.div className="auth-card-wrap" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: "easeOut" }}>
         <motion.form className="auth-card" onSubmit={go} animate={ctl} noValidate>
           <div className="auth-tabs" role="tablist">
             {[["/login", "Log in", !su], ["/signup", "Sign up", su]].map(([href, label, on]) => (

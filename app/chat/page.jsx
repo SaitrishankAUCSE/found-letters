@@ -36,7 +36,7 @@ export default function ChatPage() {
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
-  const endRef = useRef(null);
+  const endRef = useRef(null), inputRef = useRef(null);
 
   const loadThreads = useCallback(() => {
     return fetch("/api/chat")
@@ -117,7 +117,7 @@ export default function ChatPage() {
     e?.preventDefault();
     if (!activeId || sending) return;
     const localErr = checkChatText(text);
-    if (localErr) { setErr(localErr); return; }
+    if (localErr) { setErr(localErr); inputRef.current?.focus(); return; }
     setErr("");
     setSending(true);
     const draft = text.trim();
@@ -250,13 +250,14 @@ export default function ChatPage() {
               {err && <p className="err" style={{ margin: "6px 0" }}>{err}</p>}
               <form className="chat-form" onSubmit={send}>
                 <input
+                  ref={inputRef}
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => { setText(e.target.value); if (err) setErr(""); }}
                   maxLength={1000}
                   placeholder="Write a message..."
                   aria-label="Message"
                 />
-                <button className="btn sm" type="submit" disabled={sending || !text.trim()}>
+                <button className="btn sm" type="submit" disabled={sending}>
                   {sending ? "Sending…" : "Send"}
                 </button>
               </form>

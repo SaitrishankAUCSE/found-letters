@@ -1,5 +1,21 @@
 "use client";
+import { useEffect, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { getPrefs } from "./prefs";
+// Calm-motion preference (Settings): framer-motion JS animation ignores the
+// html.calm CSS kill-switch, so read the pref and watch the class for changes.
+// prefers-reduced-motion is handled by MotionConfig reducedMotion="user".
+function useCalm() {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    const read = () => setCalm(getPrefs().calm || document.documentElement.classList.contains("calm"));
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
+  return calm;
+}
 export const TAGS = { kind: ["Kind", "#dff3e4"], funny: ["Funny", "#fff7c2"], random: ["Random", "#dce9fb"], advice: ["Advice", "#efe1fb"], lonely: ["Lonely", "#ffe1d6"] };
 export function fmtLeft(ms) {
   if (ms <= 0) return "ended";
@@ -14,29 +30,30 @@ const hashId = (id) => {
   return h >>> 0;
 };
 const rng = (id) => { let x = (Math.imul(hashId(id), 2654435761)) >>> 0; return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296); };
-function Letter({ l, i, mx, my, onPick, canDrag, landing }) {
-  const d = 0.3 + l.z * 0.7, gold = !!l.gold;
+function Letter({ l, i, mx, my, onPick, canDrag, landing, calm }) {
+  const d = 0.3 + l.z * 0.7, gold = !!l.gold && !l.example;
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
   return (
     <motion.div className={"ltr" + (gold ? " ltr-gold" : "")}
       style={{ left: `calc((100% - min(150px,38vw))*${l.x.toFixed(3)})`, top: `calc((100% - 120px)*${l.y.toFixed(3)})`, x: px, y: py, zIndex: landing ? 35 : gold ? 25 : Math.round(d * 10) }}>
-      <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={{ scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
+      <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={calm ? undefined : { scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
         onTap={() => onPick && onPick(l)}
-        role="button" tabIndex={0} aria-label={`${gold ? "Premium letter" : "Letter"}, ${l.t[0]}: ${String(l.body).slice(0, 90)}`}
+        role="button" tabIndex={0} aria-label={l.example ? `Example letter, ${l.t[0]}: ${String(l.body).slice(0, 90)}. Join to catch a real letter.` : `${gold ? "Premium letter" : "Letter"}, ${l.t[0]}: ${String(l.body).slice(0, 90)}`}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick && onPick(l); } }}
-        initial={landing ? { opacity: 0, x: -240, y: 260, scale: 1.32, rotate: -22 } : { opacity: 0, scale: 0.4, y: 40 }}
+        initial={calm ? false : landing ? { opacity: 0, x: -80, y: 90, scale: 1.12, rotate: -8 } : { opacity: 0, scale: 0.88, y: 12 }}
         animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
-        transition={landing ? { type: "spring", stiffness: 78, damping: 12, mass: 0.9 } : { type: "spring", delay: i * 0.05, stiffness: 120, damping: 14 }}>
-        <motion.div className={"paper" + (gold ? " gold" : landing ? " landing" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
-          animate={{ y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={{ repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
+        transition={calm ? { duration: 0 } : landing ? { type: "spring", stiffness: 240, damping: 24, mass: 0.8 } : { type: "spring", delay: Math.min(i * 0.018, 0.16), stiffness: 300, damping: 26 }}>
+        <motion.div className={"paper" + (gold ? " gold" : landing ? " landing" : l.example ? " example" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
+          animate={calm ? { y: 0, rotate: l.rot } : { y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={calm ? { duration: 0.3, ease: "easeOut" } : { repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
           {gold && (<>
             <span className="sparks" aria-hidden>{[0, 1, 2, 3].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
             <span className="crown">✦ Featured</span>
           </>)}
           <p>{l.body}</p>
-          <small>{gold ? `Gold · ${fmtLeft((l.goldUntil || 0) - Date.now())} left` : l.t[0]}{l.mine ? " · yours" : ""}</small>
+          <small>{gold ? `Gold · ${fmtLeft((l.goldUntil || 0) - Date.now())} left` : l.t[0]}{l.example ? " · Example" : ""}{l.mine ? " · yours" : ""}</small>
           {landing && <span className="pill">Just landed</span>}
-          {!gold && !landing && l.score >= 3 && <span className="pill">Feels like you</span>}
+          {l.example && <span className="pill pill-example">Preview</span>}
+          {!gold && !landing && !l.example && l.score >= 3 && <span className="pill">Feels like you</span>}
         </motion.div>
       </motion.div>
     </motion.div>
@@ -49,7 +66,7 @@ function treeLayout(items) {
   if (!n) return [];
   const rows = [];
   // Build tree-like row widths: narrower crown top, wide middle canopy, gently tapered base.
-  const shape = n <= 6 ? [2, 3, 1] : n <= 12 ? [2, 4, 4, 2] : n <= 20 ? [3, 4, 5, 4, 4] : [3, 5, 6, 6, 5, 5];
+  const shape = n <= 8 ? [2, 3, 3] : n <= 12 ? [2, 4, 4, 2] : n <= 20 ? [3, 4, 5, 4, 4] : [3, 5, 6, 6, 5, 5];
   let idx = 0, sIdx = 0;
   while (idx < n) {
     const cap = shape[sIdx] || 5;
@@ -76,15 +93,18 @@ function treeLayout(items) {
   });
   return out;
 }
-export default function Sky({ letters, onPick, compact, landId, max, emptyText }) {
+export default function Sky({ letters, onPick, compact, showcase, landId, max, emptyText, loading }) {
+  const calm = useCalm();
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
-  const sorted = [...letters].sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0));
+  useEffect(() => { if (calm) { rx.set(0); ry.set(0); } }, [calm, rx, ry]);
+  // Gold real letters first; examples always after every real letter.
+  const sorted = [...letters].sort((a, b) => ((b.gold && !b.example ? 2 : b.example ? 0 : 1) - (a.gold && !a.example ? 2 : a.example ? 0 : 1)));
   const items = treeLayout(sorted.slice(0, max || (compact ? 12 : 40)));
-  const move = (e) => { const r = e.currentTarget.getBoundingClientRect(); rx.set(((e.clientX - r.left) / r.width) * 2 - 1); ry.set(((e.clientY - r.top) / r.height) * 2 - 1); };
+  const move = (e) => { if (calm) return; const r = e.currentTarget.getBoundingClientRect(); rx.set(((e.clientX - r.left) / r.width) * 2 - 1); ry.set(((e.clientY - r.top) / r.height) * 2 - 1); };
   const px = (i) => 7 + i.x * 86, py = (i) => 8 + i.y * 78;
   return (
-    <div className={"sky" + (compact ? " compact" : "") + (items.length > 14 ? " sky-tall" : "")} onPointerMove={move} onPointerLeave={() => { rx.set(0); ry.set(0); }}>
+    <div className={"sky" + (compact ? " compact" : "") + (showcase ? " sky-showcase" : "") + (items.length > 14 ? " sky-tall" : "")} onPointerMove={move} onPointerLeave={() => { rx.set(0); ry.set(0); }}>
       <div className="aurora" />
       {Array.from({ length: 30 }).map((_, i) => (<span key={i} className="star" style={{ left: (i * 37) % 100 + "%", top: (i * 53) % 100 + "%", animationDelay: i * 0.3 + "s" }} />))}
       <svg className="lines tree-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -97,11 +117,11 @@ export default function Sky({ letters, onPick, compact, landId, max, emptyText }
         <path d="M50 26 C59 21, 66 17, 73 13" fill="none" stroke="#e5d7c9" strokeWidth=".26" strokeLinecap="round" opacity=".5" />
         {items.slice(0, 18).map((a, i) => (
           <motion.line key={a.id} x1={50} y1={Math.min(92, py(a) + 18)} x2={px(a)} y2={py(a)} stroke="#dfc9b5" strokeWidth=".2"
-            strokeDasharray="1.2 1.2" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, delay: i * 0.04 }} />
+            strokeDasharray="1.2 1.2" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.32, delay: Math.min(i * 0.012, 0.14), ease: "easeOut" }} />
         ))}
       </svg>
-      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact} landing={!!landId && String(l.id) === String(landId)} />))}
-      {!items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
+      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact && !l.example} calm={calm} landing={!!landId && String(l.id) === String(landId)} />))}
+      {loading && !items.length ? <div className="sky-skeleton" aria-busy="true" aria-label="Loading letters">{[0,1,2,3,4,5].map((i) => <span key={i} className="skeleton-card skeleton" />)}</div> : !items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
     </div>
   );
 }

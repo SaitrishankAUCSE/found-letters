@@ -21,6 +21,7 @@ export default function Friends() {
   useEffect(() => { if (u) load(); }, [u, load]);
   useEffect(() => { if (!u) return; const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t); }, [q, u, load]);
   const go = async (a, id, msg) => {
+    if (a === "request" && data.canRequestToday === false) { setNote("Daily limit reached — you've used today's 1 friend request. Try again tomorrow."); return; }
     const r = await act(a, id);
     setNote(r.ok ? msg : r.data.error || "Something went wrong.");
     load(q.trim());
@@ -49,7 +50,7 @@ export default function Friends() {
           {data.results.map((p) => (
             <Person key={p.id} p={p}>
               {p.rel === "none" && (
-                <button className="btn sm" disabled={data.canRequestToday === false} onClick={() => go("request", p.id, "Request sent.")}>
+                <button className="btn sm" onClick={() => go("request", p.id, "Request sent.")}>
                   {data.canRequestToday === false ? "Limit reached" : "Add friend"}
                 </button>
               )}
