@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import useMe from "@/components/useMe";
@@ -16,8 +16,16 @@ function Person({ p, children }) {
 }
 export default function Friends() {
   const u = useMe();
-  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [], canRequestToday: true }), [note, setNote] = useState("");
-  const load = useCallback((term = "") => fetch("/api/friends" + (term ? `?q=${encodeURIComponent(term)}` : "")).then((r) => (r.ok ? r.json() : null)).then((d) => d && setData(d)), []);
+  const [q, setQ] = useState(""), [data, setData] = useState({ friends: [], incoming: [], outgoing: [], results: [], canRequestToday: true }), [note, setNote] = useState(""), [searching, setSearching] = useState(false), [searched, setSearched] = useState("");
+  const seq = useRef(0);
+  const load = useCallback((term = "") => {
+    const my = ++seq.current;
+    if (term) setSearching(true);
+    return fetch("/api/friends" + (term ? `?q=${encodeURIComponent(term)}` : ""))
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (my !== seq.current) return; if (!r.ok) { setNote(d.error || "Search couldn't load. Please try again."); return; } setData(d); setSearched(term); })
+      .catch(() => { if (my === seq.current) setNote("Search couldn't load. Check your connection and try again."); })
+      .finally(() => { if (my === seq.current) setSearching(false); });
+  }, []);
   useEffect(() => { if (u) load(); }, [u, load]);
   useEffect(() => { if (!u) return; const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t); }, [q, u, load]);
   const go = async (a, id, msg) => {
@@ -41,12 +49,14 @@ export default function Friends() {
         </div>
         <input className="fr-search" placeholder="Search a pen name (2+ letters)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search pen names" />
       </motion.section>
-      {note && <p className="po-note">{note}</p>}
+      {note && <p className="po-note toast" role="status">{note}</p>}
 
       {q.trim().length >= 2 && (
         <section className="panel">
           <h2>Results</h2>
-          {!data.results.length && <p className="sub">No one found with that name.</p>}
+          {searching && <p className="sub" aria-live="polite">Searching…</p>}
+          {!searching && searched === q.trim() && !data.results.length && <p className="sub">No one found with that pen name. Check the exact spelling — capitals don&apos;t matter, and you can search the first few letters.</p>}
+          {!searching && data.results.some((p) => p.rel === "self") && <p className="sub">That&apos;s you — search someone else&apos;s pen name to add them.</p>}
           {data.results.map((p) => (
             <Person key={p.id} p={p}>
               {p.rel === "none" && (
@@ -57,6 +67,7 @@ export default function Friends() {
               {p.rel === "outgoing" && <button className="btn sm ghost" onClick={() => go("remove", p.id, "Request cancelled.")}>Cancel request</button>}
               {p.rel === "incoming" && <><button className="btn sm" onClick={() => go("accept", p.id, "You're now friends.")}>Accept</button><button className="btn sm ghost" onClick={() => go("decline", p.id, "Request declined.")}>Decline</button></>}
               {p.rel === "friend" && <Link className="btn sm" href={`/chat?with=${encodeURIComponent(p.id)}`}>Chat</Link>}
+              {p.rel === "self" && <span className="pill-static small">You</span>}
             </Person>
           ))}
         </section>

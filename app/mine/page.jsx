@@ -50,8 +50,11 @@ function Card({ t, reload, focus }) {
       {t.canReply && (<><textarea ref={replyRef} maxLength={280} aria-label="Your reply" placeholder="Write back..." value={txt} onChange={(e) => { setTxt(e.target.value); if (err) setErr(""); }} /><button className="btn" disabled={busy} onClick={() => act("message", { body: txt })}>{busy ? "Sending…" : "Send"}</button> </>)}
       {t.status === "found" && (<motion.button className="btn ghost" whileTap={{ scale: 0.88 }} disabled={busy} onClick={() => act("keep")}>{t.keepMine ? "Waiting for them to keep you too" : t.canKeep ? "🤝 Keep each other" : "🤝 Keep each other (after you both write back)"}</motion.button>)}
       {t.status === "open" && <button className="btn ghost" disabled={busy} onClick={() => act("remove")}>Take it down</button>}
-      {t.status === "found" && !t.canReply && t.msgs.length > 0 && <p className="sub">Waiting for their reply.</p>}
-      <p className="err" role="alert">{err}</p>
+      {t.status === "found" && !t.canReply && t.msgs.length > 0 && (<>
+        <p className="sub">Waiting for their reply.</p>
+        <button className="btn ghost" onClick={() => setErr(t.keepMine || t.canKeep ? "It's their turn — you can write again as soon as they reply. Keep each other to unlock unlimited replies." : "It's their turn first. After you both write back, Keep each other unlocks unlimited replies (3 each until then).")}>Write another reply</button>
+      </>)}
+      <p className="err" role="alert" aria-live="polite">{err}</p>
     </motion.section>
   );
 }

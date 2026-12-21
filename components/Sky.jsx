@@ -30,7 +30,7 @@ const hashId = (id) => {
   return h >>> 0;
 };
 const rng = (id) => { let x = (Math.imul(hashId(id), 2654435761)) >>> 0; return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296); };
-function Letter({ l, i, mx, my, onPick, canDrag, landing, calm }) {
+function Letter({ l, i, mx, my, onPick, canDrag, landing, calm, compact }) {
   const d = 0.3 + l.z * 0.7, gold = !!l.gold && !l.example;
   const px = useTransform(mx, (v) => v * -24 * d), py = useTransform(my, (v) => v * -18 * d);
   return (
@@ -40,11 +40,11 @@ function Letter({ l, i, mx, my, onPick, canDrag, landing, calm }) {
         onTap={() => onPick && onPick(l)}
         role="button" tabIndex={0} aria-label={l.example ? `Example letter, ${l.t[0]}: ${String(l.body).slice(0, 90)}. Join to catch a real letter.` : `${gold ? "Premium letter" : "Letter"}, ${l.t[0]}: ${String(l.body).slice(0, 90)}`}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick && onPick(l); } }}
-        initial={calm ? false : landing ? { opacity: 0, x: -80, y: 90, scale: 1.12, rotate: -8 } : { opacity: 0, scale: 0.88, y: 12 }}
+        initial={calm || compact ? false : landing ? { opacity: 0, x: -80, y: 90, scale: 1.12, rotate: -8 } : { opacity: 0, scale: 0.88, y: 12 }}
         animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
-        transition={calm ? { duration: 0 } : landing ? { type: "spring", stiffness: 240, damping: 24, mass: 0.8 } : { type: "spring", delay: Math.min(i * 0.018, 0.16), stiffness: 300, damping: 26 }}>
+        transition={calm || compact ? { duration: 0 } : landing ? { type: "spring", stiffness: 240, damping: 24, mass: 0.8 } : { type: "spring", delay: Math.min(i * 0.01, 0.08), stiffness: 340, damping: 26 }}>
         <motion.div className={"paper" + (gold ? " gold" : landing ? " landing" : l.example ? " example" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
-          animate={calm ? { y: 0, rotate: l.rot } : { y: [0, -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={calm ? { duration: 0.3, ease: "easeOut" } : { repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
+          animate={calm ? { y: 0, rotate: l.rot } : { y: [0, compact ? -5 : -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={calm ? { duration: 0.3, ease: "easeOut" } : { repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
           {gold && (<>
             <span className="sparks" aria-hidden>{[0, 1, 2, 3].map((k) => <i key={k} style={{ "--k": k }} />)}</span>
             <span className="crown">✦ Featured</span>
@@ -86,8 +86,8 @@ function treeLayout(items) {
       const baseX = count === 1 ? 0.5 : leftPad + (ci / (count - 1)) * rowWidth;
       const jitterX = (r() - 0.5) * 0.055;
       const jitterY = (r() - 0.5) * 0.055 + (ri % 2 === 1 ? 0.014 : -0.008);
-      const x = Math.max(0.01, Math.min(0.98, baseX + jitterX));
-      const y = Math.max(0.02, Math.min(0.88, bandY + jitterY));
+      const x = Math.max(0.02, Math.min(0.96, baseX + jitterX * 0.6));
+      const y = Math.max(0.02, Math.min(0.84, bandY + jitterY * 0.6));
       out.push({ ...l, x, y, z: r(), rot: (r() - 0.5) * 7.5, dur: 5.5 + r() * 3.8, t: TAGS[l.tag] || TAGS.random });
     });
   });
@@ -101,12 +101,13 @@ export default function Sky({ letters, onPick, compact, showcase, landId, max, e
   // Gold real letters first; examples always after every real letter.
   const sorted = [...letters].sort((a, b) => ((b.gold && !b.example ? 2 : b.example ? 0 : 1) - (a.gold && !a.example ? 2 : a.example ? 0 : 1)));
   const items = treeLayout(sorted.slice(0, max || (compact ? 12 : 40)));
-  const move = (e) => { if (calm) return; const r = e.currentTarget.getBoundingClientRect(); rx.set(((e.clientX - r.left) / r.width) * 2 - 1); ry.set(((e.clientY - r.top) / r.height) * 2 - 1); };
+  let rect = null;
+  const move = (e) => { if (calm || compact) return; if (!rect) rect = e.currentTarget.getBoundingClientRect(); rx.set(((e.clientX - rect.left) / rect.width) * 2 - 1); ry.set(((e.clientY - rect.top) / rect.height) * 2 - 1); };
   const px = (i) => 7 + i.x * 86, py = (i) => 8 + i.y * 78;
   return (
-    <div className={"sky" + (compact ? " compact" : "") + (showcase ? " sky-showcase" : "") + (items.length > 14 ? " sky-tall" : "")} onPointerMove={move} onPointerLeave={() => { rx.set(0); ry.set(0); }}>
+    <div className={"sky" + (compact ? " compact" : "") + (showcase ? " sky-showcase" : "") + (items.length > 14 ? " sky-tall" : "")} onPointerMove={move} onPointerLeave={() => { rect = null; rx.set(0); ry.set(0); }}>
       <div className="aurora" />
-      {Array.from({ length: 30 }).map((_, i) => (<span key={i} className="star" style={{ left: (i * 37) % 100 + "%", top: (i * 53) % 100 + "%", animationDelay: i * 0.3 + "s" }} />))}
+      {Array.from({ length: compact ? 10 : 18 }).map((_, i) => (<span key={i} className="star" style={{ left: (i * 37) % 100 + "%", top: (i * 53) % 100 + "%", animationDelay: i * 0.3 + "s" }} />))}
       <svg className="lines tree-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path d="M50 100 C49 84, 51 70, 50 54 C49 40, 51 28, 50 14" fill="none" stroke="#dccab8" strokeWidth=".55" strokeLinecap="round" opacity=".65" />
         <path d="M50 68 C38 62, 26 56, 16 52" fill="none" stroke="#e2d3c4" strokeWidth=".35" strokeLinecap="round" opacity=".6" />
@@ -115,12 +116,14 @@ export default function Sky({ letters, onPick, compact, showcase, landId, max, e
         <path d="M50 44 C63 38, 73 33, 83 28" fill="none" stroke="#e2d3c4" strokeWidth=".32" strokeLinecap="round" opacity=".55" />
         <path d="M50 28 C41 22, 34 18, 28 14" fill="none" stroke="#e5d7c9" strokeWidth=".26" strokeLinecap="round" opacity=".5" />
         <path d="M50 26 C59 21, 66 17, 73 13" fill="none" stroke="#e5d7c9" strokeWidth=".26" strokeLinecap="round" opacity=".5" />
-        {items.slice(0, 18).map((a, i) => (
+        {items.slice(0, 18).map((a, i) => compact ? (
+          <line key={a.id} x1={50} y1={Math.min(92, py(a) + 18)} x2={px(a)} y2={py(a)} stroke="#dfc9b5" strokeWidth=".2" strokeDasharray="1.2 1.2" />
+        ) : (
           <motion.line key={a.id} x1={50} y1={Math.min(92, py(a) + 18)} x2={px(a)} y2={py(a)} stroke="#dfc9b5" strokeWidth=".2"
             strokeDasharray="1.2 1.2" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.32, delay: Math.min(i * 0.012, 0.14), ease: "easeOut" }} />
         ))}
       </svg>
-      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact && !l.example} calm={calm} landing={!!landId && String(l.id) === String(landId)} />))}
+      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact && !l.example} calm={calm} compact={compact} landing={!!landId && String(l.id) === String(landId)} />))}
       {loading && !items.length ? <div className="sky-skeleton" aria-busy="true" aria-label="Loading letters">{[0,1,2,3,4,5].map((i) => <span key={i} className="skeleton-card skeleton" />)}</div> : !items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
     </div>
   );

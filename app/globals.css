@@ -450,3 +450,45 @@ html.calm .paper.example{will-change:auto}
 button:disabled{cursor:not-allowed;opacity:.55}
 @media (prefers-reduced-motion:reduce){.skeleton,.toast{animation:none}}
 html.calm .skeleton,html.calm .toast{animation:none!important}
+
+/* opening smoothness: instant first paint, no blur/shadow paint storms */
+a,button,.paper{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hero .blob{filter:none;pointer-events:none}
+.blob-a{width:300px;height:300px;left:-70px;top:-30px;background:radial-gradient(closest-side,rgba(255,205,185,.75),rgba(255,205,185,0) 72%)}
+.blob-b{width:260px;height:260px;right:-50px;top:30px;background:radial-gradient(closest-side,rgba(205,222,255,.75),rgba(205,222,255,0) 72%)}
+.plane{opacity:0;animation:planeFly 14s ease-in-out 1.4s infinite}
+@keyframes planeFly{0%{transform:translate(-60px,60px) rotate(12deg);opacity:0}8%{opacity:1}55%{transform:translate(52vw,-6px) rotate(-6deg);opacity:1}72%,100%{transform:translate(78vw,56px) rotate(14deg);opacity:0}}
+.aurora{filter:none;animation:none;opacity:.55}
+.paper.match,.paper.gold{animation:none}
+.paper.example{will-change:auto}
+.btn{transition:transform .16s ease-out}
+@media (hover:none){.btn:hover{transform:none;box-shadow:0 6px 18px rgba(194,85,58,.28);filter:none}.btn:hover::after{transform:translateX(-160%) skewX(-20deg)}}
+.topbar{backdrop-filter:saturate(1.3) blur(8px);-webkit-backdrop-filter:saturate(1.3) blur(8px)}
+.skeleton{animation:skeletonPulse 1.2s ease-in-out infinite}
+@keyframes skeletonPulse{50%{opacity:.55}}
+.step-panel{transition:transform .18s ease-out}
+@media (hover:hover){.step-panel:hover{transform:translateY(-4px) rotate(-.4deg)}}
+@media (max-width:900px){
+  .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.97)}
+  .dock{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.97)}
+  .plane{display:none}
+}
+html.calm .plane{animation:none;opacity:0}
+@media (prefers-reduced-motion:reduce){.plane{animation:none;opacity:0}.skeleton{animation:none}}
+
+/* senior QA mobile: showcase cards, auth heading/submit clear of dock */
+@media (max-width:640px){
+  .sky.compact.sky-showcase{height:min(78vh,600px)}
+  .sky-showcase .ltr{width:min(112px,31vw)}
+  .sky-showcase .ltr-gold{width:min(124px,35vw)}
+  .sky-showcase .paper{font-size:.76rem;line-height:1.32;padding:13px 9px 8px}
+  .sky-showcase .paper p{-webkit-line-clamp:5}
+  .auth-wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .auth-card{scroll-margin-bottom:120px}
+  .auth-btn{scroll-margin-bottom:120px}
+  .auth-art{min-height:210px;height:210px}
+  .auth-paper{width:132px;font-size:.7rem;padding:10px}
+  .auth-copy{z-index:2;background:rgba(255,253,250,.82);border-radius:16px;padding:12px 14px;left:14px;right:14px;bottom:12px}
+  .auth-copy h2{font-size:1.35rem;margin:2px 0 0}
+}
+@media (max-width:420px){.auth-paper{display:none}.auth-art{min-height:170px;height:170px}}

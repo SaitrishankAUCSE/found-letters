@@ -6,14 +6,15 @@ import usePoints from "@/components/usePoints";
 
 export default function Profile() {
   const u = useMe(), pts = usePoints(!!u);
-  const [ls, setLs] = useState(null), [tab, setTab] = useState("left");
+  const [ls, setLs] = useState(null), [tab, setTab] = useState("left"), [vnote, setVnote] = useState("");
+  const resend = async () => { setVnote("Sending…"); try { const r = await fetch("/api/auth/resend", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); const d = await r.json().catch(() => ({})); setVnote(r.ok ? "Verification email sent — check your inbox (and spam), then tap the link." : d.error || "Couldn't send it. Please try again."); } catch { setVnote("Couldn't send it. Check your connection and try again."); } };
 
   useEffect(() => {
     if (!u) return;
     fetch("/api/mine").then((r) => (r.ok ? r.json() : null)).then((d) => d && setLs(d.letters || []));
   }, [u]);
 
-  if (u === undefined) return null;
+  if (u === undefined) return <div className="wrap pro-wrap" aria-busy="true" aria-label="Loading profile"><div className="skeleton skeleton-block" style={{height:120,borderRadius:18}} /><div className="skeleton skeleton-block" style={{marginTop:14,borderRadius:14}} /></div>;
   if (u === null) return (
     <div className="wrap"><div className="panel pro-gate">
       <h2>Sign in to view your profile</h2>
@@ -38,6 +39,8 @@ export default function Profile() {
             </div>
             <h1 className="pro-title">{u.pen}</h1>
             <p className="pro-sub">Your letters remain anonymous until both people choose to keep each other.</p>
+            {!u.verified && <p className="pro-sub">Your email isn&apos;t verified yet — verifying protects account recovery if you forget your password. <button type="button" className="btn sm ghost" onClick={resend}>Resend verification email</button></p>}
+            {vnote && <p className="pro-sub" role="status" aria-live="polite">{vnote}</p>}
           </div>
         </div>
         <div className="pro-actions">
@@ -47,9 +50,9 @@ export default function Profile() {
       </header>
 
       <section className="pro-metrics" aria-label="Account summary">
-        <div className="pro-metric"><span>Letters written</span><b>{left.length}</b></div>
-        <div className="pro-metric"><span>Letters found</span><b>{found.length}</b></div>
-        <div className="pro-metric"><span>Kept friends</span><b>{friends.length}</b></div>
+        <div className="pro-metric"><span>Letters written</span><b>{ls === null ? "…" : left.length}</b></div>
+        <div className="pro-metric"><span>Letters found</span><b>{ls === null ? "…" : found.length}</b></div>
+        <div className="pro-metric"><span>Kept friends</span><b>{ls === null ? "…" : friends.length}</b></div>
         <div className="pro-metric"><span>Stamps</span><b>{pts ? pts.points : "—"}</b></div>
         <div className="pro-metric gold"><span>Gold Stamps</span><b>{pts ? pts.gold : "—"}</b></div>
       </section>
@@ -58,13 +61,13 @@ export default function Profile() {
         <div className="pro-tabs" role="tablist" aria-label="Profile activity">
           {[["left", "Written", left.length], ["found", "Found", found.length], ["friends", "Kept friends", friends.length]].map(([k, label, count]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={"pro-tab" + (tab === k ? " on" : "")} onClick={() => setTab(k)}>
-              {label} <span className="pro-count">{count}</span>
+              {label} <span className="pro-count">{ls === null ? "…" : count}</span>
             </button>
           ))}
         </div>
 
         <div className="pro-list">
-          {ls === null && <p className="sub small pro-pad">Loading activity…</p>}
+          {ls === null && <div className="pro-pad" aria-busy="true" aria-label="Loading activity"><div className="skeleton skeleton-block" style={{borderRadius:12}} /></div>}
           {ls && !list.length && (
             <div className="pro-empty">
               <p className="sub">No entries in this section yet.</p>
