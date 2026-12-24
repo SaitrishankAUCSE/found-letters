@@ -5,6 +5,7 @@ export default {
   ...(isExport ? { output: "export" } : {
     // In Firebase mode the browser talks to Firebase directly, so the Postgres routes under /api are switched off.
     async rewrites() { return firebase ? { beforeFiles: [{ source: "/api/:path*", destination: "/api-disabled" }] } : []; },
+    async redirects() { return [{ source: "/how-it-works", destination: "/how", permanent: false }]; },
     async headers() {
       return [{ source: "/(.*)", headers: [
         { key: "X-Frame-Options", value: "DENY" }, { key: "X-Content-Type-Options", "value": "nosniff" },

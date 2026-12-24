@@ -17,7 +17,7 @@ export default function Footer() {
   return (
     <footer className="foot">
       <div className="marq foot-marq"><div>
-        {[...MOODS, ...MOODS, ...MOODS].map((m, i) => (<span key={i} className={"mood m-" + m}>{m}</span>))}
+        {[...MOODS, ...MOODS, ...MOODS].map((m, i) => (<Link key={i} href={"/sky?mood=" + m} className={"mood m-" + m} aria-hidden={i >= MOODS.length || undefined} tabIndex={i >= MOODS.length ? -1 : undefined}>{m}</Link>))}
       </div></div>
       <div className="wrap foot-in">
         <div className="foot-top">

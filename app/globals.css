@@ -765,3 +765,112 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;flex:none;accent-c
 }
 .nav-skeleton{width:min(168px,38vw)}
 @media (max-width:374px){.mepill{padding:3px}.logo-env{font-size:.95rem}}
+
+/* ===== v9: tactile animations + easier interactivity =====
+   Transform/opacity only, interactions <350ms, no layout shift, touch-first.
+   html.calm and prefers-reduced-motion kill-switches above cover all of this. */
+
+/* press feedback: every tappable thing answers the finger */
+.btn,.chip,.dk,.mi,.stamps,.mepill,.emoji,.av-pick,.pro-av-opt,.chat-item,
+.totop,.eye,.auth-tab,.pro-tab,.logo,.mcard,.toggle{transition:transform .14s ease-out,background-color .18s ease-out,color .18s ease-out,border-color .18s ease-out,box-shadow .18s ease-out}
+.btn:active{transform:scale(.955)}
+.chip:active{transform:scale(.92)}
+.dk:active{transform:scale(.93)}
+.mi:active,.auth-tab:active,.pro-tab:active{transform:scale(.95)}
+.stamps:active,.mepill:active,.totop:active,.logo:active{transform:scale(.96)}
+.emoji:active{transform:scale(.88)}
+.av-pick:active,.pro-av-opt:active{transform:scale(.92)}
+.chat-item:active{transform:scale(.985)}
+.eye:active{transform:scale(.9)}
+.mcard:active{transform:scale(.96)}
+.toggle:active::after{transform:scaleX(1.25)}
+.toggle[aria-checked="true"]:active::after{transform:translateX(20px) scaleX(1.25)}
+@media (hover:hover){
+  .chip:hover{transform:translateY(-1px);border-color:#d9c9ba}
+  .chat-item:hover{transform:translateX(2px)}
+  .stamps:hover{transform:translateY(-1px)}
+  .step-panel:hover .ic{animation:icBounce .45s ease-out}
+}
+.step-panel:active .ic{animation:icBounce .45s ease-out}
+@keyframes icBounce{30%{transform:translateY(-6px) rotate(-6deg)}60%{transform:translateY(1px)}}
+
+/* dock + top nav: active icon pops, indicator slides (framer layoutId) */
+.dk.on .dk-i{animation:dkPop .32s ease-out}
+@keyframes dkPop{40%{transform:translateY(-3px) scale(1.22)}}
+.dk-i,.dk-l{position:relative;z-index:1}
+.logo-env{display:inline-block;transition:transform .2s ease-out}
+.logo:hover .logo-env,.logo:active .logo-env{transform:rotate(-10deg) translateY(-2px)}
+
+/* hero highlight sweeps in; text itself is readable from first paint */
+.hl{background-image:linear-gradient(transparent 64%,#ffd9cc 64%);background-repeat:no-repeat;background-size:100% 100%;animation:hlIn .55s ease-out .12s both}
+@keyframes hlIn{from{background-size:0% 100%}to{background-size:100% 100%}}
+
+/* sky: bigger invisible hit area around each letter, clear tap hint */
+.ltr-hit{padding:8px;margin:-8px;cursor:pointer;border-radius:10px}
+.ltr-hit:active .paper{box-shadow:0 2px 8px rgba(90,55,30,.28)}
+.paper{transition:box-shadow .18s ease-out}
+.sky-hint{position:absolute;left:10px;bottom:10px;z-index:45;pointer-events:none;background:rgba(255,253,249,.92);border:1px solid rgba(190,150,115,.4);color:#7a5a40;font-size:.74rem;font-weight:600;padding:5px 11px;border-radius:999px;box-shadow:0 4px 14px rgba(90,60,40,.14);animation:hintBob 2.6s ease-in-out infinite}
+@keyframes hintBob{50%{transform:translateY(-3px)}}
+@media (max-width:374px){.ltr-hit{padding:6px;margin:-6px}.sky-hint{font-size:.68rem;padding:4px 9px}}
+
+/* write/reply live meter */
+.char-meter{display:flex;align-items:center;gap:10px;margin:2px 0 8px;font-size:.78rem;color:var(--mut)}
+.char-hint{flex:none;min-width:0}
+.char-track{flex:1;height:5px;border-radius:99px;background:#f0e9e1;overflow:hidden}
+.char-fill{display:block;height:100%;width:100%;border-radius:99px;background:#d9c9ba;transform-origin:left;transition:transform .18s ease-out,background-color .18s ease-out}
+.char-fill.ready{background:#57a773}
+.char-fill.near{background:#e8a13a}
+.char-fill.full{background:var(--acc)}
+.char-count{flex:none;font-variant-numeric:tabular-nums}
+.mood-badge{display:inline-block}
+.gold-row{transition:border-color .25s ease-out,background .25s ease-out}
+
+/* chat bubbles arrive; rows answer taps */
+.msg{animation:msgIn .22s ease-out both;transform-origin:bottom left}
+.msg.me{transform-origin:bottom right}
+@keyframes msgIn{from{opacity:0;transform:translateY(7px) scale(.97)}to{opacity:1;transform:none}}
+.friend-row,.pl-row{transition:background-color .18s ease-out}
+@media (hover:hover){.friend-row:hover,.pl-row:hover{background:#fffaf5}}
+
+/* errors shake once when they appear; success notes pop */
+.err:not(:empty),.auth-err{animation:errShake .32s ease-out}
+@keyframes errShake{20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
+.good-note,.pro-alert.ok{animation:notePop .28s ease-out}
+@keyframes notePop{from{opacity:0;transform:translateY(5px) scale(.98)}to{opacity:1;transform:none}}
+.count-badge{animation:notePop .28s ease-out}
+
+/* toast gets a little envelope + springier entrance */
+.toast::before{content:"✉️ "}
+.toast,.po-note.toast{animation:toastIn .3s cubic-bezier(.2,1.4,.4,1)}
+
+/* ===== v10: round-2 laptop-inspection fixes ===== */
+/* sky empty / loading states: never a bare "be the first" while loading */
+.sky-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:5}
+.sky-empty p{margin:0;max-width:340px}
+.sky-loading-note{grid-column:1/-1;text-align:center;color:var(--mut);font-size:.85rem}
+/* catch affordance: appears on hover/focus, hint pill covers touch */
+.catch-cue{position:absolute;bottom:-10px;left:10px;background:#fff;color:var(--acc);border:1px solid #f0c9bb;font-size:.65rem;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;opacity:0;transform:translateY(3px);transition:opacity .16s ease-out,transform .16s ease-out;pointer-events:none}
+@media (hover:hover){.ltr-hit:hover .catch-cue{opacity:1;transform:none}}
+.ltr-hit:focus-visible .catch-cue{opacity:1;transform:none}
+/* validation: highlighted field + per-field message */
+textarea.invalid,.fld.invalid input{border-color:#d64541!important;box-shadow:0 0 0 4px rgba(214,69,65,.14)!important}
+.fld-err{color:#b3261e;font-size:.85rem;margin:2px 4px 8px;animation:errShake .32s ease-out}
+.linklike{font:inherit;background:none;border:0;padding:0;color:var(--acc);text-decoration:underline;cursor:pointer;min-height:44px}
+.linklike:disabled{opacity:.55}
+/* auth decorative notes: clearly examples, never tappable-looking */
+.auth-paper{pointer-events:none}
+.auth-example-tag{position:absolute;top:12px;left:12px;z-index:3;background:rgba(255,253,249,.92);border:1px dashed rgba(140,100,70,.55);color:#7a5a40;font-size:.72rem;font-weight:700;padding:4px 10px;border-radius:999px}
+/* home step cards are real links */
+.step-link{text-decoration:none;display:block}
+.step-go{display:inline-block;margin-top:8px;color:var(--acc);font-weight:600;font-size:.9rem}
+.step-link:active{transform:scale(.985)}
+/* footer mood marquee: real links, pause so they can be tapped/read */
+.foot-marq a.mood{display:inline-block;margin:0 6px;padding:9px 16px;border-radius:999px;font-size:.85rem;color:#4a3d2e;text-decoration:none}
+.marq:hover div,.marq:focus-within div{animation-play-state:paused}
+/* footer wordmark: fits the wrap at laptop width, no right/bottom crop */
+.wordmark{font-size:min(10.2vw,7.2rem);letter-spacing:-.03em;line-height:.98;padding-bottom:.1em}
+/* how page: gentle transform-only reveals, content visible immediately */
+.how-reveal{animation:howIn .3s ease-out both}
+@keyframes howIn{from{transform:translateY(6px)}to{transform:none}}
+html.calm .how-reveal,html.calm .fld-err{animation:none!important}
+@media (prefers-reduced-motion:reduce){.how-reveal,.fld-err{animation:none!important}.catch-cue{transition:none}}

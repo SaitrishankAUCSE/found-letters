@@ -6,20 +6,24 @@ import Sky, { TAGS } from "@/components/Sky";
 import Chips from "@/components/Chips";
 import Burst from "@/components/Burst";
 import useMe from "@/components/useMe";
+import CharMeter from "@/components/CharMeter";
+import useCalm from "@/components/useCalm";
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 export default function SkyPage() {
-  const u = useMe(), router = useRouter();
+  const u = useMe(), router = useRouter(), calm = useCalm();
   const [tag, setTag] = useState(""), [ls, setLs] = useState([]), [pick, setPick] = useState(null), [landId, setLandId] = useState("");
   const [text, setText] = useState(""), [err, setErr] = useState(""), [sent, setSent] = useState(false), [notice, setNotice] = useState(""), [loaded, setLoaded] = useState(false), [loadErr, setLoadErr] = useState("");
-  const [reporting, setReporting] = useState(false), [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [skel, setSkel] = useState(3);
+  const [reporting, setReporting] = useState(false), [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [skel, setSkel] = useState(3), [replyBad, setReplyBad] = useState(false);
   useEffect(() => { const n = parseInt(localStorage.getItem("fl-sky-count") || "", 10); if (n > 0) setSkel(Math.min(8, n)); }, []);
   useEffect(() => { if (loaded) try { localStorage.setItem("fl-sky-count", String(Math.max(1, Math.min(8, ls.length || 3)))); } catch {} }, [loaded, ls.length]);
   const replyRef = useRef(null), reasonsRef = useRef(null);
   useEffect(() => {
+    const mood = new URLSearchParams(window.location.search).get("mood") || "";
+    if (TAGS[mood]) setTag(mood);
     const id = new URLSearchParams(window.location.search).get("land") || "";
     if (!id) return;
     setLandId(id);
-    window.history.replaceState({}, "", "/sky");
+    window.history.replaceState({}, "", mood ? "/sky?mood=" + mood : "/sky");
     const t = setTimeout(() => setLandId(""), 3800);
     return () => clearTimeout(t);
   }, []);
@@ -47,7 +51,7 @@ export default function SkyPage() {
   const surprise = () => { const o = shown.filter((l) => !l.mine); if (!loaded) return setNotice("Letters are still drifting in…"); if (!o.length) return setNotice(tag ? `No ${TAGS[tag][0].toLowerCase()} letters to catch yet — try All, or write one.` : "No letters to catch yet — write the first one."); choose(o[Math.floor(Math.random() * o.length)]); };
   async function send() {
     if (busy) return;
-    if (text.trim().length < 5) { setErr("Write at least 5 characters before sending your reply."); replyRef.current?.focus(); return; }
+    if (text.trim().length < 5) { setErr("Write at least 5 characters before sending your reply."); setReplyBad(true); replyRef.current?.focus(); replyRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     setBusy(true);
     try {
       const r = await post(`/api/letters/${pick.id}/claim`, { body: text }), d = await r.json().catch(() => ({}));
@@ -72,19 +76,21 @@ export default function SkyPage() {
       <Chips id="sky" value={tag} onChange={setTag} options={[["", "All"], ...Object.entries(TAGS).map(([k, t]) => [k, t[0]])]}>
         <button className="chip" onClick={surprise}><span>🎲 Surprise me</span></button>
       </Chips>
-      <Sky letters={shown} loading={!loaded} skeletonCount={skel} onPick={choose} landId={landId} emptyText={!loaded ? "Letters are drifting in…" : loadErr && !ls.length ? loadErr : tag ? `No ${TAGS[tag][0].toLowerCase()} letters yet — write one.` : undefined} />
+      <Sky letters={ls} filterTag={tag} loading={!loaded} skeletonCount={skel} onPick={choose} landId={landId}
+        emptyText={loadErr && !ls.length ? loadErr : tag ? `No ${TAGS[tag][0].toLowerCase()} letters drifting right now.` : undefined}
+        emptyAction={!loaded ? null : loadErr && !ls.length ? { label: "Try again", onClick: load } : tag ? { label: "Show all letters", onClick: () => setTag("") } : { label: "Write the first letter", onClick: () => router.push("/write") }} />
       <AnimatePresence>
         {pick && (
-          <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>
-            <motion.div className="sheet" role="dialog" aria-modal="true" aria-label="Reply to a letter" initial={{ scale: 0.96, y: 16, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 380, damping: 30 }}>
+          <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.18 }} onClick={(e) => e.target === e.currentTarget && !sent && setPick(null)}>
+            <motion.div className="sheet" role="dialog" aria-modal="true" aria-label="Reply to a letter" initial={calm ? false : { scale: 0.95, y: 22, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={calm ? { opacity: 0 } : { scale: 0.96, y: 18, opacity: 0 }} transition={calm ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 32 }}>
               {sent ? (
-                <motion.div style={{ textAlign: "center", padding: 24 }} initial={{ scale: 0.5 }} animate={{ scale: 1 }}>
-                  <Burst /><motion.div style={{ fontSize: 60 }} animate={{ y: [0, -16, 0], rotate: [0, 8, -8, 0] }} transition={{ repeat: Infinity, duration: 1.2 }}>✉️</motion.div>
+                <motion.div style={{ textAlign: "center", padding: 24 }} initial={calm ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 380, damping: 20 }}>
+                  <Burst /><motion.div style={{ fontSize: 60 }} animate={calm ? { y: 0 } : { y: [0, -14, 0], rotate: [0, 8, -8, 0] }} transition={calm ? { duration: 0 } : { repeat: Infinity, duration: 1.2 }}>✉️</motion.div>
                   <h2>Sent</h2><p className="sub">Your reply is flying over.</p>
                 </motion.div>
               ) : (<>
-                <div className="flap"><motion.i initial={{ rotateX: 0 }} animate={{ rotateX: 180 }} transition={{ delay: 0.05, duration: 0.28 }} /></div>
-                <motion.div initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.08, duration: 0.24, ease: "easeOut" }}>
+                <div className="flap"><motion.i initial={{ rotateX: 0 }} animate={{ rotateX: 180 }} transition={calm ? { duration: 0 } : { delay: 0.04, duration: 0.26, ease: "easeOut" }} /></div>
+                <motion.div initial={calm ? false : { y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={calm ? { duration: 0 } : { delay: 0.06, duration: 0.2, ease: "easeOut" }}>
                   {reporting ? (<>
                     <h2>Report this letter?</h2>
                     <p className="sub">Tell us why. The writer won't be told it was you. You can cancel and keep replying instead.</p>
@@ -96,7 +102,8 @@ export default function SkyPage() {
                     <div className="row"><button className="btn ghost" disabled={busy} onClick={() => { setReporting(false); setReason(""); setErr(""); }}>Cancel — undo</button><button className="btn" disabled={busy} onClick={report}>{busy ? "Reporting…" : "Report letter"}</button></div>
                   </>) : (<>
                     <h2>Someone left this for you</h2><div className="quote">{pick.body}</div>{u && !u.verified && <p className="warn" role="status">Your email isn&apos;t verified yet — if sending asks you to verify, use the link in your inbox, or resend it from Settings.</p>}
-                    <textarea ref={replyRef} autoFocus maxLength={280} aria-label="Your reply" placeholder="Write back..." value={text} onChange={(e) => { setText(e.target.value); if (err) setErr(""); }} />
+                    <textarea ref={replyRef} autoFocus maxLength={280} aria-label="Your reply" aria-invalid={replyBad || undefined} className={replyBad ? "invalid" : undefined} placeholder="Write back (at least 5 characters)..." value={text} onChange={(e) => { setText(e.target.value); if (err) setErr(""); if (replyBad && e.target.value.trim().length >= 5) setReplyBad(false); }} />
+                    <CharMeter value={text} />
                     <p className="err" role="alert">{err}</p>
                     <div className="row"><button className="btn ghost" disabled={busy} onClick={() => { setReporting(true); setErr(""); }}>Report</button><button className="btn ghost" disabled={busy} onClick={() => setPick(null)}>Put it back</button><button className="btn" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send reply"}</button></div>
                   </>)}

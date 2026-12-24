@@ -1,6 +1,9 @@
 "use client";
 import { motion } from "framer-motion";
+import useCalm from "./useCalm";
 export default function Burst({ emoji = "💛", n = 14 }) {
+  const calm = useCalm();
+  if (calm) return null;
   return (
     <div style={{ position: "absolute", left: "50%", top: "50%", pointerEvents: "none", zIndex: 9 }}>
       {Array.from({ length: n }).map((_, i) => {

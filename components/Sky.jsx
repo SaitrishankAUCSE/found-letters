@@ -1,21 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { getPrefs } from "./prefs";
-// Calm-motion preference (Settings): framer-motion JS animation ignores the
-// html.calm CSS kill-switch, so read the pref and watch the class for changes.
-// prefers-reduced-motion is handled by MotionConfig reducedMotion="user".
-function useCalm() {
-  const [calm, setCalm] = useState(false);
-  useEffect(() => {
-    const read = () => setCalm(getPrefs().calm || document.documentElement.classList.contains("calm"));
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => mo.disconnect();
-  }, []);
-  return calm;
-}
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import useCalm from "./useCalm";
 export const TAGS = { kind: ["Kind", "#dff3e4"], funny: ["Funny", "#fff7c2"], random: ["Random", "#dce9fb"], advice: ["Advice", "#efe1fb"], lonely: ["Lonely", "#ffe1d6"] };
 export function fmtLeft(ms) {
   if (ms <= 0) return "ended";
@@ -36,12 +22,13 @@ function Letter({ l, i, mx, my, onPick, canDrag, landing, calm, compact }) {
   return (
     <motion.div className={"ltr" + (gold ? " ltr-gold" : "")}
       style={{ left: `calc((100% - var(${gold ? "--ltr-gold-w" : "--ltr-w"},132px))*${l.x.toFixed(3)})`, top: `calc((100% - var(--ltr-h,132px))*${l.y.toFixed(3)})`, x: px, y: py, zIndex: landing ? 35 : gold ? 25 : Math.round(d * 10) }}>
-      <motion.div drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={calm ? undefined : { scale: 1.1, zIndex: 30 }} whileDrag={{ scale: 1.15, rotate: 3, zIndex: 40 }}
+      <motion.div className="ltr-hit" drag={canDrag} dragMomentum={false} dragElastic={0.2} whileHover={calm ? undefined : { scale: 1.07, y: -6, rotate: -1.2, zIndex: 30 }} whileTap={calm ? undefined : { scale: 0.93, zIndex: 40 }} whileDrag={{ scale: 1.12, rotate: 3, zIndex: 40 }}
         onTap={() => onPick && onPick(l)}
         role="button" tabIndex={0} aria-label={l.example ? `Example letter, ${l.t[0]}: ${String(l.body).slice(0, 90)}. Join to catch a real letter.` : `${gold ? "Premium letter" : "Letter"}, ${l.t[0]}: ${String(l.body).slice(0, 90)}`}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick && onPick(l); } }}
         initial={calm || compact ? false : landing ? { opacity: 0, x: -80, y: 90, scale: 1.12, rotate: -8 } : { opacity: 0, scale: 0.88, y: 12 }}
         animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
+        exit={calm ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10, transition: { duration: 0.18, ease: "easeIn" } }}
         transition={calm || compact ? { duration: 0 } : landing ? { type: "spring", stiffness: 240, damping: 24, mass: 0.8 } : { type: "spring", delay: Math.min(i * 0.01, 0.08), stiffness: 340, damping: 26 }}>
         <motion.div className={"paper" + (gold ? " gold" : landing ? " landing" : l.example ? " example" : l.score >= 3 ? " match" : "")} style={gold ? undefined : { background: l.t[1] }}
           animate={calm ? { y: 0, rotate: l.rot } : { y: [0, compact ? -5 : -9, 0], rotate: [l.rot, -l.rot, l.rot] }} transition={calm ? { duration: 0.3, ease: "easeOut" } : { repeat: Infinity, duration: l.dur, ease: "easeInOut" }}>
@@ -54,6 +41,7 @@ function Letter({ l, i, mx, my, onPick, canDrag, landing, calm, compact }) {
           {landing && <span className="pill">Just landed</span>}
           {l.example && <span className="pill pill-example">Preview</span>}
           {!gold && !landing && !l.example && l.score >= 3 && <span className="pill">Feels like you</span>}
+          {!l.example && !l.mine && <span className="catch-cue" aria-hidden="true">Catch →</span>}
         </motion.div>
       </motion.div>
     </motion.div>
@@ -93,14 +81,17 @@ function treeLayout(items) {
   });
   return out;
 }
-export default function Sky({ letters, onPick, compact, showcase, landId, max, emptyText, loading, skeletonCount = 3 }) {
+export default function Sky({ letters, onPick, compact, showcase, landId, max, emptyText, emptyAction, loading, skeletonCount = 3, filterTag }) {
   const calm = useCalm();
   const rx = useMotionValue(0), ry = useMotionValue(0);
   const mx = useSpring(rx, { stiffness: 60, damping: 20 }), my = useSpring(ry, { stiffness: 60, damping: 20 });
   useEffect(() => { if (calm) { rx.set(0); ry.set(0); } }, [calm, rx, ry]);
   // Gold real letters first; examples always after every real letter.
   const sorted = [...letters].sort((a, b) => ((b.gold && !b.example ? 2 : b.example ? 0 : 1) - (a.gold && !a.example ? 2 : a.example ? 0 : 1)));
-  const items = treeLayout(sorted.slice(0, max || (compact ? 12 : 40)));
+  // Layout is computed from the FULL set, then filtered for display, so a
+  // letter keeps its exact spot when a mood filter is applied and cleared.
+  const laidOut = treeLayout(sorted.slice(0, max || (compact ? 12 : 40)));
+  const items = filterTag ? laidOut.filter((l) => l.tag === filterTag) : laidOut;
   let rect = null;
   const move = (e) => { if (calm || compact) return; if (!rect) rect = e.currentTarget.getBoundingClientRect(); rx.set(((e.clientX - rect.left) / rect.width) * 2 - 1); ry.set(((e.clientY - rect.top) / rect.height) * 2 - 1); };
   const px = (i) => 7 + i.x * 86, py = (i) => 8 + i.y * 78;
@@ -123,8 +114,14 @@ export default function Sky({ letters, onPick, compact, showcase, landId, max, e
             strokeDasharray="1.2 1.2" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.32, delay: Math.min(i * 0.012, 0.14), ease: "easeOut" }} />
         ))}
       </svg>
-      {items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact && !l.example} calm={calm} compact={compact} landing={!!landId && String(l.id) === String(landId)} />))}
-      {loading && !items.length ? <div className="sky-skeleton" aria-busy="true" aria-label="Loading letters">{Array.from({ length: Math.max(1, Math.min(8, skeletonCount || 3)) }).map((_, i) => <span key={i} className="skeleton-card skeleton" />)}</div> : !items.length && <p className="sub" style={{ textAlign: "center", paddingTop: "22%" }}>{emptyText || "The sky is quiet. Be the first to send a letter."}</p>}
+      <AnimatePresence>{items.map((l, i) => (<Letter key={l.id} l={l} i={i} mx={mx} my={my} onPick={onPick} canDrag={!compact && !l.example} calm={calm} compact={compact} landing={!!landId && String(l.id) === String(landId)} />))}</AnimatePresence>
+      {!!items.length && !loading && <span className="sky-hint" aria-hidden="true">👆 Tap a letter{compact ? "" : " to catch it"}</span>}
+      {loading && !items.length ? <div className="sky-skeleton" role="status" aria-busy="true" aria-label="Loading letters">{Array.from({ length: Math.max(1, Math.min(8, skeletonCount || 3)) }).map((_, i) => <span key={i} className="skeleton-card skeleton" />)}<span className="sky-loading-note">Letters are drifting in…</span></div> : !items.length && (
+        <div className="sky-empty" role="status">
+          <p className="sub">{emptyText || "The sky is quiet. Be the first to send a letter."}</p>
+          {emptyAction && <button type="button" className="btn sm" onClick={emptyAction.onClick}>{emptyAction.label}</button>}
+        </div>
+      )}
     </div>
   );
 }

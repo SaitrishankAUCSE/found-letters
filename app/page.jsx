@@ -17,9 +17,9 @@ const EXAMPLES = [
   { id: "example-advice-2", tag: "advice", example: true, body: "Call the person. Pride is heavy; a two-minute hello is not." },
 ];
 const steps = [
-  ["✈️", "Drift", "Letters float in a shared sky. No photos, no follower counts, no profiles to scroll. Just words."],
-  ["✨", "Feel", "Letters that sound like yours glow. We match by mood and the words you use, not by who you are."],
-  ["🤝", "Keep", "Write back and forth. When you both choose to keep each other, pen names are revealed and the chat stays open."],
+  ["✈️", "Drift", "Letters float in a shared sky. No photos, no follower counts, no profiles to scroll. Just words.", "/sky", "Explore the sky"],
+  ["✨", "Feel", "Letters that sound like yours glow. We match by mood and the words you use, not by who you are.", "/sky", "Catch a letter"],
+  ["🤝", "Keep", "Write back and forth. When you both choose to keep each other, pen names are revealed and the chat stays open.", "/mine", "My people"],
 ];
 export default function Home() {
   const u = useMe(), [ls, setLs] = useState([]), [loaded, setLoaded] = useState(false), [loadErr, setLoadErr] = useState(""), router = useRouter();
@@ -43,25 +43,25 @@ export default function Home() {
         <h1>Find people by what they <span className="hl">write,</span> not how they look.</h1>
         <p className="sub">Leave an anonymous letter. Find one that feels like yours. Write back, and see where it goes.</p>
         <div className="row">
-          <Link className="btn" href="/sky">Explore the sky</Link>{u ? <Link className="btn ghost" href="/write">Write a letter</Link> : u === null ? <Link className="btn ghost" href="/signup">Create an account</Link> : <span className="btn ghost auth-placeholder" aria-hidden="true">Create an account</span>}
+          <Link className="btn" href="/sky">{u ? "Catch a letter" : "Explore the sky"}</Link>{u ? <Link className="btn ghost" href="/write">Write a letter</Link> : <Link className="btn ghost" href="/signup">Create an account</Link>}
         </div>
       </div>
       <div className="stats">
-        <div><b>{loaded && !loadErr ? real.length : "…"}</b>{real.length === 1 ? "letter" : "letters"} drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
+        <div><b aria-label={loaded && !loadErr ? undefined : "Loading letter count"}>{loaded && !loadErr ? real.length : "…"}</b>{loaded && real.length === 1 ? "letter" : "letters"} drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
       </div>
       {loadErr && <p className="err" role="alert">{loadErr}</p>}
       <Sky letters={shown} compact showcase max={28} onPick={(l) => router.push(l.example ? (u ? "/write" : "/signup") : "/sky")} />
       {hasExamples && <p className="showcase-note">Example letters, for preview — join to catch a real one.</p>}
       {tick.length > 0 && <div className="marq"><div>{[...tick, ...tick].map((t, i) => <span key={i}>“{t.length > 60 ? t.slice(0, 60) + "…" : t}”</span>)}</div></div>}
       <div className="grid3">
-        {steps.map((s, i) => (
-          <div key={s[1]} className="panel step-panel">
-            <span className="ic">{s[0]}</span><h2>{s[1]}</h2><p className="sub">{s[2]}</p>
-          </div>
+        {steps.map((s) => (
+          <Link key={s[1]} href={s[3]} className="panel step-panel step-link">
+            <span className="ic">{s[0]}</span><h2>{s[1]}</h2><p className="sub">{s[2]}</p><span className="step-go">{s[4]} →</span>
+          </Link>
         ))}
       </div>
       <div className="cta">
-        <h2>Someone out there is waiting for a letter like yours.</h2><div className="row" style={{ justifyContent: "center" }}>{u === null && <Link className="btn" href="/signup">Send the first one</Link>}{u && <Link className="btn" href="/write">Write a letter</Link>}{u === undefined && <span className="btn auth-placeholder" aria-hidden="true">Send the first one</span>}</div>
+        <h2>Someone out there is waiting for a letter like yours.</h2><div className="row" style={{ justifyContent: "center" }}>{u ? <><Link className="btn" href="/write">Write a letter</Link><Link className="btn ghost" href="/sky">Catch a letter</Link></> : <Link className="btn" href="/signup">Send the first one</Link>}</div><p className="sub" style={{ marginTop: 14 }}><Link href="/how">How it works →</Link></p>
       </div>
     </div>
   );

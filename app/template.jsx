@@ -1,7 +1,10 @@
 "use client";
 import { motion } from "framer-motion";
-// Keep page-open motion barely-there: content is readable/clickable instantly,
-// no fade-freeze on navigation.
+import useCalm from "@/components/useCalm";
+// Page-open motion is transform-only and tiny: content is fully visible and
+// clickable from the first paint, never faded or frozen. Calm: no motion.
 export default function Template({ children }) {
-  return <motion.div initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.14, ease: "easeOut" }}>{children}</motion.div>;
+  const calm = useCalm();
+  if (calm) return <div>{children}</div>;
+  return <motion.div initial={{ y: 4 }} animate={{ y: 0 }} transition={{ duration: 0.16, ease: "easeOut" }}>{children}</motion.div>;
 }

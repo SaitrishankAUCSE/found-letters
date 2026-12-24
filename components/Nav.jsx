@@ -3,11 +3,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useMe from "./useMe";
 import usePoints from "./usePoints";
+import { motion } from "framer-motion";
+import useCalm from "./useCalm";
 const WEB = [["/sky", "The sky"], ["/write", "Write"], ["/post-office", "Post Office"], ["/friends", "Friends"], ["/chat", "Chat"], ["/mine", "My people"]];
 const DOCK = [["/sky", "Sky", "✉"], ["/write", "Write", "✎"], ["/chat", "Chat", "💬"], ["/friends", "Friends", "⚭"], ["/profile", "Me", "☺"]];
-const GUEST_DOCK = [["/sky", "Sky", "✉"], ["/login", "Log in", "→"], ["/signup", "Join", "+"]];
 export default function Nav() {
-  const u = useMe(), path = usePathname(), pts = usePoints(!!u);
+  const u = useMe(), path = usePathname(), pts = usePoints(!!u), calm = useCalm();
   const on = (h) => path === h || (h !== "/" && path.startsWith(h + "/"));
   return (
     <>
@@ -18,9 +19,9 @@ export default function Nav() {
             <span>Found <b>letters</b></span>
           </Link>
           <nav className="menu" aria-label="Main">
-            {(u ? WEB : [["/sky", "The sky"]]).map(([href, label]) => (
+            {WEB.map(([href, label]) => (
               <Link key={href} href={href} className={"mi" + (on(href) ? " on" : "")}>
-                {on(href) && <span className="pillbg" />}
+                {on(href) && (calm ? <span className="pillbg" /> : <motion.span layoutId="nav-pill" className="pillbg" transition={{ type: "spring", stiffness: 500, damping: 36 }} />)}
                 <span className="mi-l">{label}</span>
               </Link>
             ))}
@@ -30,18 +31,17 @@ export default function Nav() {
                 <span>✦ <b>{pts ? pts.gold : "·"}</b></span>
               </Link>
             )}
-            {u === undefined && <span className="nav-skeleton skeleton" aria-hidden="true" />}
-            {u === null && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}
-            {u === null && <Link className="btn sm" href="/signup">Sign up</Link>}
+            {!u && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}
+            {!u && <Link className="btn sm" href="/signup">Sign up</Link>}
             {u && <Link className="mepill" href="/profile"><span className="av">{u.emoji}</span><span className="mepill-n">{u.pen}</span></Link>}
           </nav>
         </div>
       </header>
       {(
         <nav className="dock" aria-label="Quick links">
-          {(u ? DOCK : u === null ? GUEST_DOCK : [["/sky", "Sky", "✉"]]).map(([href, label, icon]) => (
+          {DOCK.map(([href, label, icon]) => (
             <Link key={href} href={href} className={"dk" + (on(href) ? " on" : "")}>
-              {on(href) && <span className="dkbg" />}
+              {on(href) && (calm ? <span className="dkbg" /> : <motion.span layoutId="dock-bg" className="dkbg" transition={{ type: "spring", stiffness: 500, damping: 36 }} />)}
               <span className="dk-i">{icon}</span><span className="dk-l">{label}</span>
             </Link>
           ))}

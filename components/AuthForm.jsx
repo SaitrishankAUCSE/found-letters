@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
@@ -21,32 +21,44 @@ function strength(p) {
   if (/[^A-Za-z0-9]/.test(p)) s++;
   return { lvl: Math.min(s, 4), label: LEVELS[Math.min(s, 4)] };
 }
-function Field({ id, label, type = "text", value, onChange, autoComplete, maxLength, right }) {
+function Field({ id, label, type = "text", value, onChange, autoComplete, maxLength, right, error }) {
   return (
-    <div className="fld">
-      <input id={id} name={id} type={type} value={value} onChange={onChange} placeholder=" " autoComplete={autoComplete} maxLength={maxLength} />
-      <label htmlFor={id}>{label}</label>
-      {right}
-    </div>
+    <>
+      <div className={"fld" + (error ? " invalid" : "")}>
+        <input id={id} name={id} type={type} value={value} onChange={onChange} placeholder=" " autoComplete={autoComplete} maxLength={maxLength}
+          aria-invalid={error ? true : undefined} aria-describedby={error ? id + "-err" : undefined} />
+        <label htmlFor={id}>{label}</label>
+        {right}
+      </div>
+      {error && <p className="fld-err" id={id + "-err"} role="alert">{error}</p>}
+    </>
   );
 }
 export default function AuthForm({ mode }) {
   const su = mode === "signup", router = useRouter(), u = useMe();
   const [f, setF] = useState({ email: "", password: "", pen: "", emoji: EMOJI[0] });
-  const [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState(false), [ageOk, setAgeOk] = useState(false);
+  const [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState(false), [ageOk, setAgeOk] = useState(false), [ferr, setFerr] = useState({}), [switching, setSwitching] = useState(false);
   const ctl = useAnimation();
-  useEffect(() => { if (u) router.replace("/sky"); }, [u, router]);
-  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); if (err) setErr(""); };
+  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); if (err) setErr(""); if (ferr[k]) setFerr({ ...ferr, [k]: "" }); };
   const st = strength(f.password);
   async function go(e) {
     e.preventDefault();
     if (busy) return;
-    const bad = su && f.pen.trim().length < 3 ? ["pen", "Choose a pen name with at least 3 characters."]
-      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? ["email", "Enter a valid email address."]
-      : su && f.password.length < 8 ? ["password", "Password needs at least 8 characters."]
-      : !f.password ? ["password", "Enter your password."]
-      : su && !ageOk ? [null, "Please confirm you are 16 or older and agree to the Terms and Privacy Policy."] : null;
-    if (bad) { setErr(bad[1]); if (bad[0]) document.getElementById(bad[0])?.focus(); return; }
+    const fe = {};
+    if (su && f.pen.trim().length < 3) fe.pen = "Choose a pen name with at least 3 characters.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) fe.email = "Enter a valid email address.";
+    if (su && f.password.length < 8) fe.password = "Password needs at least 8 characters.";
+    else if (!f.password) fe.password = "Enter your password.";
+    if (su && !ageOk) fe.age = "Please confirm you are 16 or older and agree to the Terms and Privacy Policy.";
+    const firstBad = ["pen", "email", "password", "age"].find((k) => fe[k]);
+    if (firstBad) {
+      setFerr(fe); setErr("");
+      ctl.start({ x: [0, -8, 8, -5, 5, 0], transition: { duration: 0.35 } });
+      const el = document.getElementById(firstBad === "age" ? "age-ok" : firstBad);
+      el?.focus(); el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    setFerr({});
     setBusy(true); setErr("");
     let r, d;
     try { r = await fetch("/api/auth/" + mode, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }); d = await r.json().catch(() => ({})); }
@@ -60,11 +72,24 @@ export default function AuthForm({ mode }) {
       ctl.start({ x: [0, -10, 10, -8, 8, -4, 4, 0], transition: { duration: 0.45 } });
     }
   }
-  if (u === undefined || u) return <div className="auth-wrap" aria-busy="true" aria-label={u ? "Taking you to the sky" : "Loading"}><div className="auth-skeleton skeleton" /></div>;
+  if (u && !done) return (
+    <div className="auth-wrap">
+      <div className="auth-card-wrap"><div className="auth-card" role="status">
+        <h2 className="auth-h">You&apos;re already signed in</h2>
+        <p className="sub auth-s">Signed in as <b>{u.emoji} {u.pen}</b>. No need to log in again.</p>
+        <div className="row">
+          <Link className="btn" href="/sky">Catch a letter</Link>
+          <Link className="btn ghost" href="/write">Write a letter</Link>
+        </div>
+        <p className="auth-switch">Not you? <button type="button" className="linklike" disabled={switching} onClick={async () => { setSwitching(true); try { await fetch("/api/auth/logout", { method: "POST" }); } catch {} refreshMe(); setSwitching(false); }}>{switching ? "Logging out…" : "Log out and switch account"}</button></p>
+      </div></div>
+    </div>
+  );
   return (
     <div className="auth-wrap">
       <motion.aside className="auth-art" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.28 }}>
         <div className="auth-glow" />
+        <span className="auth-example-tag">Example letters</span>
         {ART.map((a, i) => (
           <motion.div key={i} className="auth-paper" style={{ background: a.c, left: a.x, top: a.y }}
             initial={{ opacity: 0, y: 40, rotate: 0 }} animate={{ opacity: 1, y: [0, -12, 0], rotate: [a.r, -a.r, a.r] }}
@@ -94,12 +119,12 @@ export default function AuthForm({ mode }) {
           <p className="sub auth-s">{su ? "Your pen name appears only when you choose to keep someone." : "Log in to find, answer and keep letters."}</p>
 
           {su && (<>
-            <Field id="pen" label="Pen name" value={f.pen} onChange={set("pen")} maxLength={16} autoComplete="nickname" />
+            <Field id="pen" label="Pen name" value={f.pen} onChange={set("pen")} maxLength={16} autoComplete="nickname" error={ferr.pen} />
             <div className="fld-hint">{f.pen.length}/16 · letters, numbers, underscore</div>
           </>)}
-          <Field id="email" label="Email" type="email" value={f.email} onChange={set("email")} autoComplete="email" />
+          <Field id="email" label="Email" type="email" value={f.email} onChange={set("email")} autoComplete="email" error={ferr.email} />
           <Field id="password" label={su ? "Password (8+ characters)" : "Password"} type={show ? "text" : "password"} value={f.password} onChange={set("password")}
-            autoComplete={su ? "new-password" : "current-password"}
+            autoComplete={su ? "new-password" : "current-password"} error={ferr.password}
             right={<button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"}>{show ? "Hide" : "Show"}</button>} />
 
           {su && f.password && (
@@ -132,9 +157,10 @@ export default function AuthForm({ mode }) {
           </motion.button>
 
           {su && <label className="sub small auth-legal" style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
-            <input type="checkbox" checked={ageOk} onChange={(e) => setAgeOk(e.target.checked)} />
+            <input id="age-ok" type="checkbox" checked={ageOk} aria-invalid={ferr.age ? true : undefined} onChange={(e) => { setAgeOk(e.target.checked); if (ferr.age) setFerr({ ...ferr, age: "" }); }} />
             <span>I am 16 or older and agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
           </label>}
+          {ferr.age && <p className="fld-err" role="alert">{ferr.age}</p>}
           <p className="auth-switch">{su ? <>Already have an account? <Link href="/login">Log in</Link></> : <>New here? <Link href="/signup">Create an account</Link></>}</p>
 
           <AnimatePresence>
