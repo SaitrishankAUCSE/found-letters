@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import useMe, { refreshMe } from "@/components/useMe";
 import { getPrefs, setPrefs } from "@/components/prefs";
 import { EMOJI } from "@/lib/rules";
+import { NOTIF_CATEGORIES, cleanNotifyPrefs } from "@/lib/notifications";
+import { cleanSafetyPrefs, blockedLabel } from "@/lib/safety";
+import { relativeTime } from "@/lib/notifications";
 
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
   .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }));
@@ -40,17 +43,52 @@ function Toggle({ on, onChange, label }) {
 export default function Settings() {
   const u = useMe(), router = useRouter();
   const [prefs, setP] = useState({ calm: false, large: false, compact: false });
+  const [notifyPrefs, setNotifyPrefs] = useState(null);
+  const [safety, setSafety] = useState(null), [safetyData, setSafetyData] = useState(null), [safetyErr, setSafetyErr] = useState("");
   const [msg, setMsg] = useState(""), [err, setErr] = useState("");
   const [resetEmail, setResetEmail] = useState(""), [confirm, setConfirm] = useState(""), [deleting, setDeleting] = useState(false);
   const confirmRef = useRef(null);
 
   useEffect(() => { setP(getPrefs()); }, []);
+  useEffect(() => { if (u) { setNotifyPrefs(cleanNotifyPrefs(u.notifyPrefs)); setSafety(cleanSafetyPrefs(u.safety)); } }, [u]);
+  const loadSafety = async () => {
+    try {
+      const r = await fetch("/api/safety"), d = await r.json().catch(() => ({}));
+      if (!r.ok) { setSafetyErr(d.error || "Couldn't load your blocked list."); return; }
+      setSafetyErr(""); setSafetyData(d);
+    } catch { setSafetyErr("Couldn't load your blocked list. Check your connection."); }
+  };
+  useEffect(() => { if (u) loadSafety(); }, [u]); // eslint-disable-line
   useEffect(() => { if (u === null) router.replace("/login"); }, [u, router]);
 
   const ok = (t) => { setMsg(t); setErr(""); };
   const fail = (t) => { setErr(t); setMsg(""); };
   const setPref = (k, v) => { const n = { ...prefs, [k]: v }; setP(n); setPrefs(n); };
 
+  const setNotify = async (k, v) => {
+    const prev = notifyPrefs, next = { ...cleanNotifyPrefs(prev), [k]: v };
+    setNotifyPrefs(next);
+    const r = await post("/api/auth/notify-prefs", next);
+    if (r.ok) { refreshMe(); ok("Notification settings saved."); }
+    else { setNotifyPrefs(prev); fail(r.data.error || "Couldn't save notification settings."); }
+  };
+  const setVerifiedOnly = async (v) => {
+    const prev = safety, next = { verifiedOnly: v };
+    setSafety(next);
+    const r = await post("/api/auth/safety-prefs", next);
+    if (r.ok) { refreshMe(); ok(v ? "Only verified emails can reply to new letters you write." : "Any signed-in member can reply to new letters you write."); }
+    else { setSafety(prev); fail(r.data.error || "Couldn't save safety settings."); }
+  };
+  const unblock = async (kind, id) => {
+    const r = await post("/api/safety", { action: kind, id });
+    if (r.ok) { ok("Unblocked. They can find your letters again."); loadSafety(); }
+    else fail(r.data.error || "Couldn't unblock just now. Please try again.");
+  };
+  const unhideAll = async () => {
+    const r = await post("/api/safety", { action: "unhide-all" });
+    if (r.ok) { ok("Hidden letters can drift back into your sky."); loadSafety(); }
+    else fail(r.data.error || "Couldn't do that just now. Please try again.");
+  };
   const pickIcon = async (e) => {
     const r = await post("/api/auth/profile", { emoji: e });
     if (r.ok) { refreshMe(); ok("Profile icon updated."); } else fail(r.data.error || "Couldn't update your icon.");
@@ -112,6 +150,52 @@ export default function Settings() {
             <button key={e} type="button" className={"pro-av-opt" + (u.emoji === e ? " on" : "")} onClick={() => pickIcon(e)} aria-label={"Use icon " + e} aria-pressed={u.emoji === e}>{e}</button>
           ))}
         </div>
+      </Section>
+
+      <Section title="Notifications" description="Choose what lands in your bell. Switched-off kinds are hidden from the count and list.">
+        {NOTIF_CATEGORIES.map(([key, label, hint]) => (
+          <Row key={key} label={label} hint={hint}>
+            <Toggle label={label} on={!!(notifyPrefs && notifyPrefs[key])} onChange={(v) => setNotify(key, v)} />
+          </Row>
+        ))}
+      </Section>
+
+      <Section title="Safety" description="You stay anonymous until you both choose to keep each other. Never share your real name, phone, email, address or money details in a letter or chat.">
+        <Row label="Verified replies only" hint="Only members with a verified email can catch and reply to new letters you write. Letters already in the sky keep the setting they were written with.">
+          <Toggle label="Only verified emails can reply to my letters" on={!!(safety && safety.verifiedOnly)} onChange={setVerifiedOnly} />
+        </Row>
+        <Row label="Blocked people" hint="Blocking hides their letters from your sky, closes the thread, and stops catches, replies and messages. They are not told.">
+          {safetyErr
+            ? <span className="sub">{safetyErr} <button type="button" className="btn sm ghost" onClick={loadSafety}>Retry</button></span>
+            : !safetyData
+              ? <span className="sub">Loading…</span>
+              : !(safetyData.blocks.length + safetyData.friendBlocks.length)
+                ? <span className="sub">Nobody blocked. Block from a letter, a thread, or friend chat if someone makes you uncomfortable.</span>
+                : (
+                  <div className="blocked-list">
+                    {safetyData.blocks.map((b) => (
+                      <div key={b.id} className="blocked-row">
+                        <span>{blockedLabel(b)}<small>Blocked {relativeTime(b.at)}</small></span>
+                        <button type="button" className="btn sm ghost" onClick={() => unblock("unblock", b.id)}>Unblock</button>
+                      </div>
+                    ))}
+                    {safetyData.friendBlocks.map((b) => (
+                      <div key={b.id} className="blocked-row">
+                        <span>{blockedLabel(b)}<small>Blocked friend · {relativeTime(b.at)}</small></span>
+                        <button type="button" className="btn sm ghost" onClick={() => unblock("unblock-friend", b.id)}>Unblock</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+        </Row>
+        <Row label="Hidden letters" hint="Letters you hid or reported stay out of your sky.">
+          {safetyData && safetyData.hides.length
+            ? <span className="inline"><span className="sub">{safetyData.hides.length} hidden</span><button type="button" className="btn sm ghost" onClick={unhideAll}>Show them again</button></span>
+            : <span className="sub">None hidden.</span>}
+        </Row>
+        <Row label="Reporting" hint="Report from any letter. It disappears from your sky at once, and three reports hide a letter for everyone. The writer is not told who reported.">
+          <Link className="pro-link" href="/how">How safety works</Link>
+        </Row>
       </Section>
 
       <Section title="Display & accessibility" description="Saved locally on this browser.">

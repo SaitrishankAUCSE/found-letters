@@ -3,7 +3,9 @@
     { "collectionGroup": "letters", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "claimer", "order": "ASCENDING" }, { "fieldPath": "removed", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
     { "collectionGroup": "letters", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "author", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" } ] }
+      { "fieldPath": "author", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "recipientAid", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] }
   ],
   "fieldOverrides": []
 }

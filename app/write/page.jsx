@@ -7,16 +7,25 @@ import { TAGS } from "@/components/Sky";
 import Chips from "@/components/Chips";
 import CharMeter from "@/components/CharMeter";
 import useCalm from "@/components/useCalm";
-import useMe from "@/components/useMe";
+import useMe, { refreshMe } from "@/components/useMe";
 import usePoints, { refreshPoints } from "@/components/usePoints";
 import { checkText } from "@/lib/rules";
+import { dayKey, promptForDay, streakView } from "@/lib/prompt";
 export default function Write() {
   const u = useMe(), pts = usePoints(!!u), router = useRouter(), calm = useCalm();
   const [body, setBody] = useState(""), [tag, setTag] = useState("kind"), [useGold, setUseGold] = useState(false);
+  const [promptOn, setPromptOn] = useState(false), [today, setToday] = useState(null);
   const [err, setErr] = useState(""), [fly, setFly] = useState(false), [sending, setSending] = useState(false), [bad, setBad] = useState(false), [attempt, setAttempt] = useState(0);
   const goldCount = pts?.gold || 0;
   const bodyRef = useRef(null);
   useEffect(() => { if (u === null) router.replace("/login"); }, [u, router]);
+  // Arriving from the daily prompt card: attach today's prompt and preselect
+  // its mood. The prompt is inspiration above the letter, never forced into
+  // the text, and it can be removed with one tap.
+  useEffect(() => {
+    const key = dayKey(); setToday(key);
+    if (new URLSearchParams(window.location.search).get("prompt") === "1") { setPromptOn(true); setTag(promptForDay(key).mood); }
+  }, []);
   useEffect(() => { if (goldCount < 1 && useGold) setUseGold(false); }, [goldCount, useGold]);
   async function submit() {
     if (sending || fly) return;
@@ -24,10 +33,11 @@ export default function Write() {
     if (localErr) { setErr(localErr === "Say a little more." ? `Write at least 5 characters before sending${body.trim().length ? ` (${5 - body.trim().length} more to go)` : ""}.` : localErr); setBad(true); setAttempt((n) => n + 1); bodyRef.current?.focus(); bodyRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     setErr(""); setSending(true); setFly(true);
     try {
-      const r = await fetch("/api/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, tag, gold: useGold && goldCount >= 1 }) });
+      const r = await fetch("/api/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, tag, gold: useGold && goldCount >= 1, day: dayKey(), ...(promptOn ? { promptDay: dayKey() } : {}) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setFly(false); setSending(false); return setErr(d.error || "Couldn't send."); }
       if (useGold) refreshPoints();
+      refreshMe(); // streak on the home card reflects this letter
       const target = d.id ? `/sky?land=${encodeURIComponent(d.id)}` : "/sky";
       setTimeout(() => router.push(target), 650);
     } catch {
@@ -38,9 +48,29 @@ export default function Write() {
     <div className="wrap">
       <h2>Write a letter to a stranger</h2>
       <p className="sub">Something small and true. No names, links or contact details. <strong>Daily limit: 3 letters per day.</strong></p>
+      {u?.safety?.verifiedOnly && <p className="warn" role="status">Only verified emails can reply to this letter — your Settings → Safety choice. It applies to new letters like this one.</p>}
       {u && !u.verified && <p className="warn" role="status">Your email isn&apos;t verified yet. Posting may ask you to verify first — check your inbox for the link. <button type="button" className="btn sm ghost" onClick={async () => { const r = await fetch("/api/auth/resend", { method: "POST" }); setErr(r.ok ? "Verification email sent — check your inbox, then send your letter." : "Couldn't resend just now. Try again in a minute."); }}>Resend verification email</button></p>}
       <div className="split">
         <div className="panel">
+          {today && (promptOn ? (
+            <div className="prompt-banner">
+              <div>
+                <p className="prompt-eyebrow">✉️ Today&apos;s prompt</p>
+                <p className="prompt-banner-text">{promptForDay(today).text}</p>
+                <p className="sub small">Answer it in your own words — the prompt itself isn&apos;t sent.</p>
+              </div>
+              <button type="button" className="btn ghost sm" onClick={() => setPromptOn(false)} aria-label="Remove today's prompt">Remove</button>
+            </div>
+          ) : (
+            <div className="prompt-banner quiet">
+              <div>
+                <p className="prompt-eyebrow">✉️ Today&apos;s prompt</p>
+                <p className="prompt-banner-text">{promptForDay(today).text}</p>
+                {u && <p className="sub small">{streakView(u.streak, today).line}</p>}
+              </div>
+              <button type="button" className="btn ghost sm" onClick={() => { setPromptOn(true); setTag(promptForDay(today).mood); bodyRef.current?.focus(); }}>Write with this prompt</button>
+            </div>
+          ))}
           <textarea ref={bodyRef} maxLength={280} aria-label="Your letter" aria-invalid={bad || undefined} className={bad ? "invalid" : undefined} placeholder="Today I saw a dog wearing sunglasses on the metro... (at least 5 characters)" value={body} onChange={(e) => { setBody(e.target.value); if (err) setErr(""); if (bad && !checkText(e.target.value)) setBad(false); }} />
           <CharMeter value={body} />
           <p className="sub">Pick a mood — <b>Kind</b> is selected to start; change it anytime.</p>

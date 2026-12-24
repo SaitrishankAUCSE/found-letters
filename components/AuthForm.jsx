@@ -65,7 +65,15 @@ export default function AuthForm({ mode }) {
     catch { setErr("Network problem. Check your connection and try again."); setBusy(false); return; }
     if (r.ok) {
       setDone(true); refreshMe();
-      setTimeout(() => router.push("/sky"), 650);
+      // New accounts, and anyone who has never seen the questions, get the
+      // short onboarding first. Done or dismissed once = straight to the sky.
+      let dest = "/sky";
+      try {
+        const m = await fetch("/api/me").then((x) => x.json()).catch(() => ({}));
+        const ob = m.user?.onboarding;
+        if (su || (m.user && !ob?.done && !ob?.dismissedAt)) dest = "/welcome";
+      } catch {}
+      setTimeout(() => router.push(dest), 650);
     } else {
       setErr(d.error || "Something went wrong.");
       setBusy(false);

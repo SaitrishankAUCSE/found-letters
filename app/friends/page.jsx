@@ -28,6 +28,13 @@ export default function Friends() {
   }, []);
   useEffect(() => { if (u) load(); }, [u, load]);
   useEffect(() => { if (!u) return; const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t); }, [q, u, load]);
+  const block = async (p) => {
+    if (!window.confirm(`Block ${p.pen}? They won't be able to message you or send requests, and won't be told. Undo anytime in Settings → Safety.`)) return;
+    const r = await fetch("/api/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "block-friend", id: p.id, label: p.pen }) })
+      .then(async (x) => ({ ok: x.ok, data: await x.json().catch(() => ({})) })).catch(() => ({ ok: false, data: {} }));
+    setNote(r.ok ? `Blocked ${p.pen}. Undo anytime in Settings → Safety.` : r.data.error || "Couldn't block just now. Please try again.");
+    load(q.trim());
+  };
   const go = async (a, id, msg) => {
     if (a === "request" && data.canRequestToday === false) { setNote("Daily limit reached — you've used today's 1 friend request. Try again tomorrow."); return; }
     const r = await act(a, id);
@@ -93,6 +100,7 @@ export default function Friends() {
           <Person key={p.id} p={p}>
             <Link className="btn sm" href={`/chat?with=${encodeURIComponent(p.id)}`}>Chat</Link>
             <button className="btn sm ghost" onClick={() => go("remove", p.id, "Friend removed.")}>Remove</button>
+            <button className="btn sm ghost" onClick={() => block(p)}>Block</button>
           </Person>
         ))}
       </section>

@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import useMe from "@/components/useMe";
+import useMe, { refreshMe } from "@/components/useMe";
+import Onboarding, { saveOnboarding } from "@/components/Onboarding";
+import { MOOD_LABELS, styleLabel, hereForLabel } from "@/lib/onboarding";
 import usePoints from "@/components/usePoints";
 
 export default function Profile() {
   const u = useMe(), pts = usePoints(!!u);
-  const [ls, setLs] = useState(null), [tab, setTab] = useState("left"), [vnote, setVnote] = useState("");
+  const [ls, setLs] = useState(null), [tab, setTab] = useState("left"), [vnote, setVnote] = useState(""), [editingOb, setEditingOb] = useState(false), [obNote, setObNote] = useState("");
   const resend = async () => { setVnote("Sending…"); try { const r = await fetch("/api/auth/resend", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); const d = await r.json().catch(() => ({})); setVnote(r.ok ? "Verification email sent — check your inbox (and spam), then tap the link." : d.error || "Couldn't send it. Please try again."); } catch { setVnote("Couldn't send it. Check your connection and try again."); } };
 
   useEffect(() => {
@@ -55,6 +57,33 @@ export default function Profile() {
         <div className="pro-metric"><span>Kept friends</span><b>{ls === null ? "…" : friends.length}</b></div>
         <div className="pro-metric"><span>Stamps</span><b>{pts ? pts.points : "—"}</b></div>
         <div className="pro-metric gold"><span>Gold Stamps</span><b>{pts ? pts.gold : "—"}</b></div>
+      </section>
+
+      <section className="pro-card" aria-label="About you">
+        <div className="pro-sec-head">
+          <h2>About you</h2>
+          <span className="pro-sec-desc">Private. Your moods tune which letters glow; interests, style and your one line are shown only to people you keep.</span>
+        </div>
+        <div className="pro-sec-body ob-profile">
+          {editingOb ? (
+            <Onboarding initial={u.onboarding} finishLabel="Save answers" skipLabel="Cancel" onSkip={() => setEditingOb(false)}
+              onSave={async (answers) => { await saveOnboarding(answers); refreshMe(); setEditingOb(false); setObNote("Saved. Your sky will use these answers."); }} />
+          ) : (<>
+            {u.onboarding?.done ? (
+              <dl className="ob-summary">
+                {!!u.onboarding.hereFor?.length && <div><dt>Here for</dt><dd>{u.onboarding.hereFor.map(hereForLabel).join(", ")}</dd></div>}
+                {!!u.onboarding.moods?.length && <div><dt>Moods</dt><dd>{u.onboarding.moods.map((m) => MOOD_LABELS[m] || m).join(", ")}</dd></div>}
+                {!!u.onboarding.interests?.length && <div><dt>Interests</dt><dd>{u.onboarding.interests.join(", ")}</dd></div>}
+                {u.onboarding.style && <div><dt>Style</dt><dd>{styleLabel(u.onboarding.style)}</dd></div>}
+                {u.onboarding.line && <div><dt>One line</dt><dd>“{u.onboarding.line}”</dd></div>}
+              </dl>
+            ) : <p className="sub">Not answered yet — five quick questions make the sky feel like yours.</p>}
+            {obNote && <p className="pro-sub" role="status">{obNote}</p>}
+            <div className="row">
+              <button type="button" className="btn sm" onClick={() => { setObNote(""); setEditingOb(true); }}>{u.onboarding?.done ? "Edit answers" : "Answer the questions"}</button>
+            </div>
+          </>)}
+        </div>
       </section>
 
       <section className="pro-card">

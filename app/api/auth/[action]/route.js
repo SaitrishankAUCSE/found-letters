@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import { q } from "@/lib/db";
 import { setSession, clearSession, me } from "@/lib/auth";
 import { BAD, EMOJI } from "@/lib/rules";
+import { cleanOnboarding } from "@/lib/onboarding";
+import { cleanNotifyPrefs } from "@/lib/notifications";
+import { cleanSafetyPrefs } from "@/lib/safety";
 import { makeToken, useToken } from "@/lib/tokens";
 import { sendMail, appUrl } from "@/lib/mail";
 const tries = new Map();
@@ -18,6 +21,34 @@ export async function POST(req, { params }) {
     const u = await me(); if (!u) return bad("Please log in.", 401);
     if (!EMOJI.includes(b.emoji)) return bad("Pick an icon.");
     await q("update users set emoji=$1 where id=$2", [b.emoji, u.id]); return ok();
+  }
+  if (action === "onboarding") {
+    const u = await me(); if (!u) return bad("Please log in.", 401);
+    let next;
+    if (b.dismiss === true) {
+      if (u.onboarding?.done) return ok();
+      next = { ...(u.onboarding || {}), done: false, dismissedAt: Date.now() };
+    } else {
+      const { value, error } = cleanOnboarding(b);
+      if (error) return bad(error);
+      next = { ...value, done: true, at: Date.now() };
+    }
+    await q("update users set onboarding=$1 where id=$2", [JSON.stringify(next), u.id]);
+    return NextResponse.json({ ok: 1, onboarding: next });
+  }
+  if (action === "notify-prefs") {
+    const u = await me(); if (!u) return bad("Please log in.", 401);
+    const next = cleanNotifyPrefs(b);
+    try { await q("update users set notify_prefs=$1 where id=$2", [JSON.stringify(next), u.id]); }
+    catch { return bad("Notification settings aren't switched on yet. Please try again later.", 500); }
+    return NextResponse.json({ ok: 1, notifyPrefs: next });
+  }
+  if (action === "safety-prefs") {
+    const u = await me(); if (!u) return bad("Please log in.", 401);
+    const next = cleanSafetyPrefs(b);
+    try { await q("update users set safety=$1 where id=$2", [JSON.stringify(next), u.id]); }
+    catch { return bad("Safety settings aren't switched on yet. Please try again later.", 500); }
+    return NextResponse.json({ ok: 1, safety: next });
   }
   if (action === "verify") {
     const id = await useToken("verify", b.token); if (!id) return bad("That link has expired.");

@@ -3,12 +3,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useMe from "./useMe";
 import usePoints from "./usePoints";
+import useNotifications from "./useNotifications";
+import { badgeLabel, notifyPrefsOf, unreadCount } from "@/lib/notifications";
 import { motion } from "framer-motion";
 import useCalm from "./useCalm";
 const WEB = [["/sky", "The sky"], ["/write", "Write"], ["/post-office", "Post Office"], ["/friends", "Friends"], ["/chat", "Chat"], ["/mine", "My people"]];
 const DOCK = [["/sky", "Sky", "✉"], ["/write", "Write", "✎"], ["/chat", "Chat", "💬"], ["/friends", "Friends", "⚭"], ["/profile", "Me", "☺"]];
 export default function Nav() {
   const u = useMe(), path = usePathname(), pts = usePoints(!!u), calm = useCalm();
+  const { list: notifs } = useNotifications(!!u);
+  const unread = unreadCount(notifs, notifyPrefsOf(u));
   const on = (h) => path === h || (h !== "/" && path.startsWith(h + "/"));
   return (
     <>
@@ -29,6 +33,13 @@ export default function Nav() {
               <Link href="/post-office" className="stamps" title="Stamps and Gold Stamps">
                 <span>◎ <b>{pts ? pts.points : "·"}</b></span>
                 <span>✦ <b>{pts ? pts.gold : "·"}</b></span>
+              </Link>
+            )}
+            {u && (
+              <Link href="/notifications" className={"bell" + (on("/notifications") ? " on" : "")}
+                aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} title="Notifications">
+                <span aria-hidden="true">🔔</span>
+                {unread > 0 && <span className="bell-badge" aria-hidden="true">{badgeLabel(unread)}</span>}
               </Link>
             )}
             {!u && <Link className="mi" href="/login"><span className="mi-l">Log in</span></Link>}

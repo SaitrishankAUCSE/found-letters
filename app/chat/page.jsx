@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import useMe from "@/components/useMe";
 import { checkChatText } from "@/lib/rules";
+import BlockConfirm from "@/components/BlockConfirm";
 
 const fmtTime = (ms) => {
   if (!ms) return "";
@@ -36,6 +37,7 @@ export default function ChatPage() {
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [blocking, setBlocking] = useState(false), [blockBusy, setBlockBusy] = useState(false), [note, setNote] = useState("");
   const endRef = useRef(null), inputRef = useRef(null);
 
   const loadThreads = useCallback(() => {
@@ -107,6 +109,20 @@ export default function ChatPage() {
     loadThreads();
   };
 
+  const blockFriend = async () => {
+    if (!activeId || blockBusy) return;
+    setBlockBusy(true);
+    try {
+      const r = await fetch("/api/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "block-friend", id: activeId, label: partner?.pen || "" }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(d.error || "Couldn't block just now. Please try again."); return; }
+      setBlocking(false); setActiveId(""); setPartner(null); setMessages([]);
+      window.history.replaceState({}, "", "/chat");
+      setNote("Blocked. This chat is closed — undo anytime in Settings → Safety.");
+      loadThreads();
+    } catch { setErr("Couldn't block just now. Please try again."); } finally { setBlockBusy(false); }
+  };
+
   const backToList = () => {
     setActiveId("");
     window.history.replaceState({}, "", "/chat");
@@ -167,6 +183,7 @@ export default function ChatPage() {
         <p className="sub">Secured by friend-only rules: only you and your accepted friend can read or append messages. Messages cannot be edited or deleted by others.</p>
       </motion.section>
 
+      {note && <p className="toast" role="status">{note}</p>}
       <div className={"chat-shell" + (activeId ? " has-active" : "")}>
         <aside className="panel chat-list">
           <div className="chat-list-head">
@@ -228,9 +245,14 @@ export default function ChatPage() {
                     </div>
                   </div>
                 )}
+                {partner && <button type="button" className="btn sm ghost" onClick={() => { setBlocking(true); setErr(""); }}>Block</button>}
                 {partner && <button type="button" className="btn sm ghost" onClick={removeFriend}>Remove</button>}
               </div>
 
+              {blocking && partner && (
+                <BlockConfirm who={partner.pen} busy={blockBusy} err={err}
+                  onCancel={() => { setBlocking(false); setErr(""); }} onConfirm={blockFriend} />
+              )}
               <div className="chat-scroll">
                 {loading && !messages.length && <p className="sub small">Loading messages…</p>}
                 {!loading && !messages.length && !err && (

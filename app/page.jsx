@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Sky from "@/components/Sky";
-import useMe from "@/components/useMe";
+import DailyPrompt from "@/components/DailyPrompt";
+import useMe, { refreshMe } from "@/components/useMe";
+import { dismissOnboarding } from "@/components/Onboarding";
+import { onboardingDone, onboardingDismissed } from "@/lib/onboarding";
 // Showcase letters for the landing board only: clearly labelled Example/Preview,
 // never counted as real letters, never catchable — tapping one goes to signup.
 const EXAMPLES = [
@@ -22,7 +25,10 @@ const steps = [
   ["🤝", "Keep", "Write back and forth. When you both choose to keep each other, pen names are revealed and the chat stays open.", "/mine", "My people"],
 ];
 export default function Home() {
-  const u = useMe(), [ls, setLs] = useState([]), [loaded, setLoaded] = useState(false), [loadErr, setLoadErr] = useState(""), router = useRouter();
+  const u = useMe(), [ls, setLs] = useState([]), [loaded, setLoaded] = useState(false), [loadErr, setLoadErr] = useState(""), [obHidden, setObHidden] = useState(false), router = useRouter();
+  useEffect(() => { try { if (u?.pen && localStorage.getItem("fl-ob-dismissed-" + u.pen)) setObHidden(true); } catch {} }, [u?.pen]);
+  const showObCard = !!u && !onboardingDone(u) && !onboardingDismissed(u) && !obHidden;
+  const hideObCard = async () => { setObHidden(true); try { localStorage.setItem("fl-ob-dismissed-" + u.pen, "1"); } catch {} await dismissOnboarding(); refreshMe(); };
   useEffect(() => { fetch("/api/letters").then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "load"); setLs(d.letters || []); }).catch((e) => setLoadErr(e.message === "load" ? "Couldn't load letters. Please refresh." : e.message)).finally(() => setLoaded(true)); }, []);
   // Real letters first and primary. Examples only fill the board up to 8 when
   // real letters are few (incl. while loading, so guests never see an empty
@@ -49,6 +55,19 @@ export default function Home() {
       <div className="stats">
         <div><b aria-label={loaded && !loadErr ? undefined : "Loading letter count"}>{loaded && !loadErr ? real.length : "…"}</b>{loaded && real.length === 1 ? "letter" : "letters"} drifting now</div><div><b>5</b>moods to match</div><div><b>0</b>profile photos</div>
       </div>
+      <DailyPrompt user={u} />
+      {showObCard && (
+        <section className="panel ob-card" aria-label="Complete your profile">
+          <div>
+            <h2>Make the sky feel like yours</h2>
+            <p className="sub">Five quick questions — your moods, interests and style. Private, and letters that match you will glow.</p>
+          </div>
+          <div className="row ob-card-actions">
+            <Link className="btn sm" href="/welcome">Answer in 30 seconds</Link>
+            <button type="button" className="btn ghost sm" onClick={hideObCard}>Not now</button>
+          </div>
+        </section>
+      )}
       {loadErr && <p className="err" role="alert">{loadErr}</p>}
       <Sky letters={shown} compact showcase max={28} onPick={(l) => router.push(l.example ? (u ? "/write" : "/signup") : "/sky")} />
       {hasExamples && <p className="showcase-note">Example letters, for preview — join to catch a real one.</p>}
